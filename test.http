@@ -1,0 +1,14 @@
+### Переменные для удобства
+@githubToken = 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
+
+### Шаг 1: получить latest release (JSON с asset URLs)
+GET https://api.github.com/repos/mrjohn0011/liftrobot/releases/latest
+Authorization: token {{githubToken}}
+Accept: application/vnd.github+json
+
+###
+
+### Шаг 2: скачать version.txt по asset id (из поля assets[].url)
+GET https://api.github.com/repos/mrjohn0011/liftrobot/releases/assets/358066267
+Authorization: token {{githubToken}}
+Accept: application/octet-stream
