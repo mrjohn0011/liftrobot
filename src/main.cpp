@@ -73,11 +73,4 @@ void setup() {
     pinMode(LED_PIN, OUTPUT);
 }
 
-void loop() {
-    // Led blinking (main program)
-    static bool ledState = false;
-    if (blinkTimer.tick()) {
-        ledState = !ledState;
-        digitalWrite(LED_PIN, ledState);
-    }
-}
+void loop() { systemDiagnostics(); }
