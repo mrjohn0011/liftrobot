@@ -66,6 +66,9 @@ void setup() {
     pinMode(STEP_PIN, OUTPUT);
     digitalWrite(STEP_PIN, LOW);
 
+    // Configure endstop pin (pin 34 is input-only on ESP32, no pull-up support)
+    pinMode(ENDSTOP_PIN, INPUT);
+
     // Initial state: all motors off
     stopMotors();
     enableTracks(false);

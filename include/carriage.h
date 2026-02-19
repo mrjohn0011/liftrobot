@@ -19,6 +19,10 @@ void enableCarriage(bool enable) {
 
 void makeSteps(int steps) {
     for (int i = 0; i < steps; i++) {
+        if (digitalRead(ENDSTOP_PIN) == LOW) {
+            logPrint("Endstop triggered at step %d, stopping", i);
+            break;
+        }
         digitalWrite(STEP_PIN, HIGH);
         delayMicroseconds(STEP_DELAY_US);
         digitalWrite(STEP_PIN, LOW);

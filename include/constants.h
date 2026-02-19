@@ -15,6 +15,9 @@ inline const char *defaultVersion = "1.0.0";
 // ESP32 STEP pin for DRV8825
 #define STEP_PIN 23
 
+// Endstop switch pin
+#define ENDSTOP_PIN 34
+
 // I2C pins for ESP32 (default)
 #define SDA_PIN 21
 #define SCL_PIN 22
