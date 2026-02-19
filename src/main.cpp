@@ -8,6 +8,7 @@
 #include "log.h"
 #include "motors.h"
 #include "ota.h"
+#include "servo_control.h"
 
 Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver();
 TimerMs blinkTimer(500, 1, 0);
@@ -36,6 +37,14 @@ void systemDiagnostics() {
     logPrint("--- Test 6: Lower carriage 50 mm ---");
     moveCarriage(-50);
     delay(1000);
+
+    logPrint("--- Test 7: Servo to 90 degrees ---");
+    moveServo(90);
+    delay(1000);
+
+    logPrint("--- Test 8: Servo to 0 degrees ---");
+    moveServo(0);
+    delay(1000);
 }
 
 void setup() {
@@ -60,7 +69,7 @@ void setup() {
 
     // Initialize PCA9685
     pwm.begin();
-    pwm.setPWMFreq(1000);
+    pwm.setPWMFreq(PWM_FREQ_MOTORS);
 
     // Configure STEP pin for stepper motor
     pinMode(STEP_PIN, OUTPUT);

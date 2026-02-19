@@ -45,3 +45,15 @@ inline const char *defaultVersion = "1.0.0";
 #define DIR_BACKWARD 0
 #define DIR_LEFT 0
 #define DIR_RIGHT 1
+
+// PCA9685 channel for MG90S servo
+#define SERVO_CHANNEL 0
+
+// PCA9685 PWM frequencies
+#define PWM_FREQ_MOTORS 1000  // Hz for DC/stepper motors
+#define PWM_FREQ_SERVO 50     // Hz for servo (MG90S standard)
+
+// MG90S pulse widths at 50 Hz (pulse count out of 4096 for 20ms period)
+// 1ms = 204, 1.5ms = 307, 2ms = 409
+#define SERVO_MIN_PULSE 204  // ~0 degrees (1ms pulse)
+#define SERVO_MAX_PULSE 409  // ~180 degrees (2ms pulse)
