@@ -1,5 +1,5 @@
 #include <Adafruit_PWMServoDriver.h>
-#include <Preferences.h>
+#include <TimerMs.h>
 #include <WiFi.h>
 
 #include "Wire.h"
@@ -10,6 +10,7 @@
 #include "ota.h"
 
 Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver();
+TimerMs blinkTimer(500, 1, 0);
 
 void systemDiagnostics() {
     logPrint("--- Test 1: Move forward ---");
@@ -74,10 +75,8 @@ void setup() {
 
 void loop() {
     // Led blinking (main program)
-    static unsigned long lastToggle = 0;
     static bool ledState = false;
-    if (millis() - lastToggle >= 500) {
-        lastToggle = millis();
+    if (blinkTimer.tick()) {
         ledState = !ledState;
         digitalWrite(LED_PIN, ledState);
     }
