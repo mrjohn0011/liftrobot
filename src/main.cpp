@@ -23,12 +23,12 @@ void systemDiagnostics() {
     moveTracks(1000, DIR_BACKWARD, 40);
     delay(1000);
 
-    logPrint("--- Test 3: Turn left ---");
-    turnTracks(DIR_LEFT, 40);
+    logPrint("--- Test 3: Turn right ---");
+    turnTracks(DIR_RIGHT, 40);
     delay(1000);
 
-    logPrint("--- Test 4: Turn right ---");
-    turnTracks(DIR_RIGHT, 40);
+    logPrint("--- Test 4: Turn left ---");
+    turnTracks(DIR_LEFT, 40);
     delay(1000);
 
     logPrint("--- Test 5: Raise carriage 50 mm ---");

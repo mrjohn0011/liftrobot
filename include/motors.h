@@ -52,10 +52,10 @@ void moveTracks(int time_ms, bool forward, int speed = 100) {
     logPrint("Movement done");
 }
 
-void turnTracks(bool left, int speed = 100) {
-    logPrint("Turning %s at %d%%", left ? "left" : "right", speed);
+void turnTracks(bool right, int speed = 100) {
+    logPrint("Turning %s at %d%%", right ? "right" : "left", speed);
 
-    if (left) {
+    if (right) {
         setMotor('A', -speed);
         setMotor('B', speed);
     } else {
