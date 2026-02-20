@@ -15,10 +15,10 @@ void setMotor(char motor, int speed) {
     int pwm_value = (int)(abs(speed) / 100.0f * MOTOR_FULL_SPEED);
     pwm_value = constrain(pwm_value, 0, MOTOR_FULL_SPEED);
 
-    if (speed > 0) {
+    if (speed < 0) {
         pwm.setPWM(in1_channel, 0, pwm_value);
         pwm.setPin(in2_channel, 0);
-    } else if (speed < 0) {
+    } else if (speed > 0) {
         pwm.setPin(in1_channel, 0);
         pwm.setPWM(in2_channel, 0, pwm_value);
     } else {
@@ -54,11 +54,11 @@ void turnTracks(bool left, int speed = 100) {
     enableTracks(true);
 
     if (left) {
-        setMotor('A', speed);
-        setMotor('B', -speed);
-    } else {
         setMotor('A', -speed);
         setMotor('B', speed);
+    } else {
+        setMotor('A', speed);
+        setMotor('B', -speed);
     }
 
     // TODO: Turn for a fixed time (change when sensor feedback is implemented)

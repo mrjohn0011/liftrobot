@@ -43,8 +43,8 @@ inline const char *defaultVersion = "1.0.0";
 // Direction constants
 #define DIR_FORWARD 1
 #define DIR_BACKWARD 0
-#define DIR_LEFT 0
-#define DIR_RIGHT 1
+#define DIR_LEFT 1
+#define DIR_RIGHT 0
 
 // PCA9685 channel for MG90S servo
 #define SERVO_CHANNEL 0
