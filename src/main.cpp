@@ -31,9 +31,10 @@ void systemDiagnostics() {
     turnTracks(DIR_LEFT, 40);
     delay(1000);
 
-    logPrint("--- Test 5: Raise carriage 50 mm ---");
     toggleTracks(false);
     toggleCarriage(true);
+
+    logPrint("--- Test 5: Raise carriage 50 mm ---");
     moveCarriage(50);
     delay(1000);
 
@@ -42,20 +43,15 @@ void systemDiagnostics() {
     delay(1000);
 
     toggleCarriage(false);
-    logPrint("--- Test 7: Servo to 60 degrees ---");
-    moveServo(60);
-    delay(1000);
+    toggleServo(true);
 
-    logPrint("--- Test 8: Servo to 0 degrees ---");
-    moveServo(0);
-    delay(1000);
-
-    logPrint("--- Test 7: Servo to -60 degrees ---");
-    moveServo(-60);
-    delay(1000);
-
-    logPrint("--- Test 8: Servo to 0 degrees ---");
-    moveServo(0);
+    for (int degrees = 0; degrees <= 180; degrees += 10) {
+        logPrint("--- Test: Servo to %d degrees ---", degrees);
+        moveServo(degrees);
+        delay(500);
+    }
+    moveServo(90);
+    toggleServo(false);
     delay(1000);
 }
 

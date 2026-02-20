@@ -6,7 +6,12 @@
 
 extern Adafruit_PWMServoDriver pwm;
 
-void toggleTracks(bool enable) { pwm.setPin(MOTOR_STBY_CHANNEL, enable ? 4096 : 0); }
+void toggleTracks(bool enable) {
+    if (!enable) {
+        pwm.setPWMFreq(PWM_FREQ_MOTORS);
+    }
+    pwm.setPin(MOTOR_STBY_CHANNEL, enable ? 4096 : 0);
+}
 
 // Slow Decay mode for DRV8833:
 // Both INx are HIGH by default; speed is controlled by PWM on one pin (inverted).
