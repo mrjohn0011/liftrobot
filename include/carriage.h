@@ -17,17 +17,18 @@ void enableCarriage(bool enable) {
     delayMicroseconds(200);
 }
 
-void makeSteps(int steps) {
+bool makeSteps(int steps, bool ignoreEndstop = false) {
     for (int i = 0; i < steps; i++) {
-        if (digitalRead(ENDSTOP_PIN) == LOW) {
+        if (!ignoreEndstop && digitalRead(ENDSTOP_PIN) == LOW) {
             logPrint("Endstop triggered at step %d, stopping", i);
-            break;
+            return true;
         }
         digitalWrite(STEP_PIN, HIGH);
         delayMicroseconds(STEP_DELAY_US);
         digitalWrite(STEP_PIN, LOW);
         delayMicroseconds(STEP_DELAY_US);
     }
+    return false;
 }
 
 void moveCarriage(int millimeters) {
@@ -39,7 +40,13 @@ void moveCarriage(int millimeters) {
     int steps = abs(millimeters) * STEPS_PER_MM;
 
     setCarriageDirection(up);
-    makeSteps(steps);
+    bool endstopHit = makeSteps(steps);
+
+    if (endstopHit) {
+        logPrint("Endstop hit, backing off 1 mm");
+        setCarriageDirection(!up);
+        makeSteps(STEPS_PER_MM, true);
+    }
 
     enableCarriage(false);
 
