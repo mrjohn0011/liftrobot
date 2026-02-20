@@ -54,11 +54,11 @@ void turnTracks(bool left, int speed = 100) {
     enableTracks(true);
 
     if (left) {
-        setMotor('A', -speed);
-        setMotor('B', speed);
-    } else {
         setMotor('A', speed);
         setMotor('B', -speed);
+    } else {
+        setMotor('A', -speed);
+        setMotor('B', speed);
     }
 
     // TODO: Turn for a fixed time (change when sensor feedback is implemented)

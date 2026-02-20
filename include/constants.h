@@ -38,7 +38,7 @@ inline const char *defaultVersion = "1.0.0";
 #define STEP_DELAY_US 1000  // Delay between steps in microseconds
 
 // DRV8833 PWM values
-#define MOTOR_FULL_SPEED 4096  // Maximum value for 12-bit PWM
+#define MOTOR_FULL_SPEED 4095  // Maximum value for 12-bit PWM
 
 // Direction constants
 #define DIR_FORWARD 1
