@@ -1,17 +1,16 @@
 #include <Adafruit_PWMServoDriver.h>
-#include <TimerMs.h>
 #include <WiFi.h>
 
 #include "Wire.h"
 #include "carriage.h"
 #include "constants.h"
+#include "led_status.h"
 #include "log.h"
 #include "motors.h"
 #include "ota.h"
 #include "servo_control.h"
 
 Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver();
-TimerMs blinkTimer(500, 1, 0);
 
 void systemDiagnostics() {
     logPrint("--- Test 1: Move forward ---");
@@ -53,23 +52,24 @@ void setup() {
     delay(500);
     logPrint("\nBooting...");
 
-    // Connect to WiFi
+    // Initialize I2C and PCA9685 early so LED works during WiFi/OTA
+    Wire.begin(SDA_PIN, SCL_PIN);
+    pwm.begin();
+    pwm.setPWMFreq(PWM_FREQ_MOTORS);
+    ledInit();
+
+    // Blue steady: connecting to WiFi
+    ledSetMode(LED_WIFI_CONNECTING);
     WiFi.begin(ssid, password);
     logPrint("Connecting to WiFi...");
     while (WiFi.status() != WL_CONNECTED) {
-        delay(500);
+        delay(50);
     }
     logPrint("Connected. IP: %s", WiFi.localIP().toString().c_str());
 
-    // Check for updates
+    // Red steady: OTA update check
+    ledSetMode(LED_OTA_UPDATING);
     checkForUpdate();
-
-    // Initialize I2C
-    Wire.begin(SDA_PIN, SCL_PIN);
-
-    // Initialize PCA9685
-    pwm.begin();
-    pwm.setPWMFreq(PWM_FREQ_MOTORS);
 
     // Configure STEP pin for stepper motor
     pinMode(STEP_PIN, OUTPUT);
@@ -82,7 +82,11 @@ void setup() {
     stopMotors();
     enableTracks(false);
     enableCarriage(false);
-    pinMode(LED_PIN, OUTPUT);
+
+    // Green steady: main program running
+    ledSetMode(LED_RUNNING);
 }
 
-void loop() { systemDiagnostics(); }
+void loop() {
+    systemDiagnostics();
+}

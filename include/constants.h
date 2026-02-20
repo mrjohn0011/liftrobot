@@ -57,3 +57,13 @@ inline const char *defaultVersion = "1.0.0";
 // 1ms = 204, 1.5ms = 307, 2ms = 409
 #define SERVO_MIN_PULSE 204  // ~0 degrees (1ms pulse)
 #define SERVO_MAX_PULSE 409  // ~180 degrees (2ms pulse)
+
+// PCA9685 channels for RGB LED (common cathode)
+// Common cathode: 0 = ON (full brightness), 4096 = OFF
+#define LED_R_CHANNEL 9
+#define LED_G_CHANNEL 7
+#define LED_B_CHANNEL 6
+
+// RGB LED PWM brightness values (common cathode: inverted logic)
+#define LED_PWM_OFF 4096
+#define LED_PWM_FULL 0
