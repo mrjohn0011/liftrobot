@@ -34,8 +34,6 @@ bool makeSteps(int steps, bool ignoreEndstop = false) {
 void moveCarriage(int millimeters) {
     logPrint("Moving carriage %d mm", millimeters);
 
-    enableCarriage(true);
-
     bool up = millimeters > 0;
     int steps = abs(millimeters) * STEPS_PER_MM;
 
@@ -47,8 +45,6 @@ void moveCarriage(int millimeters) {
         setCarriageDirection(!up);
         makeSteps(STEPS_PER_MM, true);
     }
-
-    enableCarriage(false);
 
     logPrint("Carriage movement done");
 }

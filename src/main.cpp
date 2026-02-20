@@ -14,22 +14,26 @@ Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver();
 
 void systemDiagnostics() {
     logPrint("--- Test 1: Move forward ---");
-    moveTracks(1000, DIR_FORWARD);
+    enableTracks(true);
+
+    moveTracks(1000, DIR_FORWARD, 40);
     delay(1000);
 
     logPrint("--- Test 2: Move backward ---");
-    moveTracks(1000, DIR_BACKWARD);
+    moveTracks(1000, DIR_BACKWARD, 40);
     delay(1000);
 
     logPrint("--- Test 3: Turn left ---");
-    turnTracks(DIR_LEFT);
+    turnTracks(DIR_LEFT, 40);
     delay(1000);
 
     logPrint("--- Test 4: Turn right ---");
-    turnTracks(DIR_RIGHT);
+    turnTracks(DIR_RIGHT, 40);
     delay(1000);
 
     logPrint("--- Test 5: Raise carriage 50 mm ---");
+    enableTracks(false);
+    enableCarriage(true);
     moveCarriage(50);
     delay(1000);
 
@@ -37,6 +41,7 @@ void systemDiagnostics() {
     moveCarriage(-50);
     delay(1000);
 
+    enableCarriage(false);
     logPrint("--- Test 7: Servo to 60 degrees ---");
     moveServo(60);
     delay(1000);
@@ -67,17 +72,17 @@ void setup() {
     ledInit();
 
     // Blue steady: connecting to WiFi
-    ledSetMode(LED_WIFI_CONNECTING);
-    WiFi.begin(ssid, password);
-    logPrint("Connecting to WiFi...");
-    while (WiFi.status() != WL_CONNECTED) {
-        delay(50);
-    }
-    logPrint("Connected. IP: %s", WiFi.localIP().toString().c_str());
+    // ledSetMode(LED_WIFI_CONNECTING);
+    // WiFi.begin(ssid, password);
+    // logPrint("Connecting to WiFi...");
+    // while (WiFi.status() != WL_CONNECTED) {
+    //     delay(50);
+    // }
+    // logPrint("Connected. IP: %s", WiFi.localIP().toString().c_str());
 
-    // Red steady: OTA update check
-    ledSetMode(LED_OTA_UPDATING);
-    checkForUpdate();
+    // // Red steady: OTA update check
+    // ledSetMode(LED_OTA_UPDATING);
+    // checkForUpdate();
 
     // Configure STEP pin for stepper motor
     pinMode(STEP_PIN, OUTPUT);
