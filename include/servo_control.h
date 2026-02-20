@@ -9,9 +9,7 @@ extern Adafruit_PWMServoDriver pwm;
 
 // Releases servo PWM signal (channel set to 0) without disconnecting physically.
 // Call this before switching back to motor frequency.
-void releaseServo() {
-    pwm.setPin(SERVO_CHANNEL, 0);
-}
+void releaseServo() { pwm.setPin(SERVO_CHANNEL, 0); }
 
 // Moves MG90S servo to a given angle (0-180 degrees).
 // Stops all motors, switches PCA9685 to 50 Hz, moves servo,
@@ -22,7 +20,7 @@ void moveServo(int angle) {
 
     // Stop motors and disable tracks before frequency change
     stopMotors();
-    enableTracks(false);
+    toggleTracks(false);
 
     // Switch PCA9685 to 50 Hz for servo control
     pwm.setPWMFreq(PWM_FREQ_SERVO);

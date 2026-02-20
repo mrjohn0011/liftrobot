@@ -14,7 +14,7 @@ Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver();
 
 void systemDiagnostics() {
     logPrint("--- Test 1: Move forward ---");
-    enableTracks(true);
+    toggleTracks(true);
 
     moveTracks(1000, DIR_FORWARD, 40);
     delay(1000);
@@ -32,8 +32,8 @@ void systemDiagnostics() {
     delay(1000);
 
     logPrint("--- Test 5: Raise carriage 50 mm ---");
-    enableTracks(false);
-    enableCarriage(true);
+    toggleTracks(false);
+    toggleCarriage(true);
     moveCarriage(50);
     delay(1000);
 
@@ -41,7 +41,7 @@ void systemDiagnostics() {
     moveCarriage(-50);
     delay(1000);
 
-    enableCarriage(false);
+    toggleCarriage(false);
     logPrint("--- Test 7: Servo to 60 degrees ---");
     moveServo(60);
     delay(1000);
@@ -93,8 +93,8 @@ void setup() {
 
     // Initial state: all motors off
     stopMotors();
-    enableTracks(false);
-    enableCarriage(false);
+    toggleTracks(false);
+    toggleCarriage(false);
 
     // Green steady: main program running
     ledSetMode(LED_RUNNING);

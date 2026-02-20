@@ -65,5 +65,5 @@ inline const char *defaultVersion = "1.0.0";
 #define LED_B_CHANNEL 6
 
 // RGB LED PWM brightness values (common cathode: inverted logic)
-#define LED_PWM_OFF 4095
+#define LED_PWM_OFF 4096
 #define LED_PWM_FULL 0

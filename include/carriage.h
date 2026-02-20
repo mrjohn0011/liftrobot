@@ -11,7 +11,7 @@ void setCarriageDirection(bool up) {
     delayMicroseconds(200);
 }
 
-void enableCarriage(bool enable) {
+void toggleCarriage(bool enable) {
     // DRV8825 ENABLE is active LOW (0 = enabled, 4095 = disabled)
     pwm.setPin(STEPPER_ENABLE_CHANNEL, enable ? 0 : MOTOR_FULL_SPEED);
     delayMicroseconds(200);
