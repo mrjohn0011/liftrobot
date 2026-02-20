@@ -37,8 +37,16 @@ void systemDiagnostics() {
     moveCarriage(-50);
     delay(1000);
 
-    logPrint("--- Test 7: Servo to 90 degrees ---");
-    moveServo(90);
+    logPrint("--- Test 7: Servo to 60 degrees ---");
+    moveServo(60);
+    delay(1000);
+
+    logPrint("--- Test 8: Servo to 0 degrees ---");
+    moveServo(0);
+    delay(1000);
+
+    logPrint("--- Test 7: Servo to -60 degrees ---");
+    moveServo(-60);
     delay(1000);
 
     logPrint("--- Test 8: Servo to 0 degrees ---");
@@ -87,6 +95,4 @@ void setup() {
     ledSetMode(LED_RUNNING);
 }
 
-void loop() {
-    systemDiagnostics();
-}
+void loop() { systemDiagnostics(); }
