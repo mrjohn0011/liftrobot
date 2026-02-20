@@ -34,8 +34,8 @@ inline const char *defaultVersion = "1.0.0";
 #define STEPPER_ENABLE_CHANNEL 10  // ENABLE
 
 // NEMA17 stepper motor constants
-#define STEPS_PER_MM 25     // Steps per millimeter (T8 axis with 8mm per rotation)
-#define STEP_DELAY_US 1000  // Delay between steps in microseconds
+#define STEPS_PER_MM 25    // Steps per millimeter (T8 axis with 8mm per rotation)
+#define STEP_DELAY_US 700  // Delay between steps in microseconds
 
 // DRV8833 PWM values
 #define MOTOR_FULL_SPEED 4095  // Maximum value for 12-bit PWM
