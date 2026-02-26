@@ -12,6 +12,8 @@ inline const char *latestReleaseUrl = "https://api.github.com/repos/mrjohn0011/l
 
 inline const char *defaultVersion = "1.0.0";
 
+inline const char *webhookUrl = "https://mrjohn.goweb.kz/robot.php";
+
 // ESP32 STEP pin for DRV8825
 #define STEP_PIN 23
 
