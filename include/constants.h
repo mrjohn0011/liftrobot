@@ -3,7 +3,7 @@
 #define LED_PIN 2
 
 // WiFi and OTA
-inline const char *ssid = "John-VPN";
+inline const char *ssid = "John-WIFI";
 inline const char *password = "mrj3271100888";
 
 inline const char *githubToken =
