@@ -18,9 +18,13 @@ inline const char *defaultVersion = "1.0.0";
 // Endstop switch pin
 #define ENDSTOP_PIN 34
 
-// I2C pins for ESP32 (default)
+// I2C bus 0 - right VL53L0X sensor
 #define SDA_PIN 21
 #define SCL_PIN 22
+
+// I2C bus 1 - left VL53L0X sensor
+#define SDA1_PIN 18
+#define SCL1_PIN 19
 
 // PCA9685 channels for DRV8833 (track motors)
 #define MOTOR_A_IN2_CHANNEL 15  // AIN2
@@ -67,3 +71,8 @@ inline const char *defaultVersion = "1.0.0";
 // RGB LED PWM brightness values (common cathode: inverted logic)
 #define LED_PWM_OFF 4096
 #define LED_PWM_FULL 0
+
+// VL53L0X distance sensors
+#define SENSORS_USONIC_MM 155  // Distance between sensors and ultrasonic sensor in mm
+#define SENSOR_BASELINE_MM 40  // Physical distance between sensors in mm
+#define VL53L0X_I2C_ADDR 0x29  // Default VL53L0X address
