@@ -1,14 +1,20 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 .control-btn {
   transition: all 0.2s;
   user-select: none;
   touch-action: manipulation;
 }
+
 .control-btn:active,
 .btn-active {
   transform: scale(0.95);
   background-color: #3b82f6 !important;
   color: white;
 }
+
 .status-card {
   font-family: "Courier New", Courier, monospace;
 }

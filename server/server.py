@@ -1,7 +1,6 @@
-from fastapi import FastAPI, Request, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 import httpx
 from pathlib import Path
@@ -12,9 +11,10 @@ FRONTEND_DIR = BASE_DIR.parent / "frontend"
 ROBOT_NAME = "ESP32"
 
 app = FastAPI(title="ESP32 Robot Server")
-app.mount("/css", StaticFiles(directory=str(FRONTEND_DIR / "css")), name="css")
-app.mount("/js", StaticFiles(directory=str(FRONTEND_DIR / "js")), name="js")
-templates = Jinja2Templates(directory=str(FRONTEND_DIR))
+
+_dist_assets = FRONTEND_DIR / "dist" / "assets"
+if _dist_assets.exists():
+    app.mount("/assets", StaticFiles(directory=str(_dist_assets)), name="assets")
 
 # In-memory registry: name -> ip  (e.g. "ESP32" -> "192.168.1.10", "camera" -> "192.168.1.11")
 registry: dict[str, str] = {}
@@ -28,8 +28,8 @@ class DeviceRegistration(BaseModel):
 # ── UI ────────────────────────────────────────────────────────────────────────
 
 @app.get("/", response_class=HTMLResponse)
-async def index(request: Request):
-    return templates.TemplateResponse("index.html", {"request": request, "registry": registry})
+async def index():
+    return FileResponse(str(FRONTEND_DIR / "dist" / "index.html"))
 
 
 # ── Device registry ───────────────────────────────────────────────────────────
