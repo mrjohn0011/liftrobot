@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Панель управления роботом</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="css/styles.css" />
+  </head>
+  <body class="bg-gray-900 text-gray-100 min-h-screen p-4 md:p-8">
+    <div class="max-w-5xl mx-auto">
+      <!-- Header -->
+      <header class="flex justify-between items-center mb-8 bg-gray-800 p-6 rounded-2xl shadow-xl">
+        <div>
+          <h1 class="text-2xl font-bold text-blue-400">Robot Control System</h1>
+          <div class="mt-1 space-y-0.5">
+            {% set esp32_ip = registry.get('ESP32') %}
+            {% set cam_ip = registry.get('ESP32CAM') %}
+            <p class="text-sm text-gray-400">
+              ESP32:
+              {% if esp32_ip %}
+                <span class="text-green-400">{{ esp32_ip }}</span>
+              {% else %}
+                <span class="text-red-400">offline</span>
+              {% endif %}
+            </p>
+            <p class="text-sm text-gray-400">
+              ESP32CAM:
+              {% if cam_ip %}
+                <span class="text-green-400">{{ cam_ip }}</span>
+              {% else %}
+                <span class="text-red-400">offline</span>
+              {% endif %}
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center space-x-2">
+          {% if esp32_ip %}
+            <span class="w-3 h-3 bg-green-500 rounded-full"></span>
+            <span class="text-sm uppercase tracking-wider">Online</span>
+          {% else %}
+            <span class="w-3 h-3 bg-red-500 rounded-full"></span>
+            <span class="text-sm uppercase tracking-wider text-red-400">Offline</span>
+          {% endif %}
+        </div>
+      </header>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Movement Controls -->
+        <div class="lg:col-span-2 space-y-8">
+          <div class="bg-gray-800 p-6 rounded-2xl shadow-lg">
+            <h2 class="text-xl font-semibold mb-6 flex items-center">
+              <svg class="w-6 h-6 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"></path>
+              </svg>
+              Передвижение (W, A, S, D)
+            </h2>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+              <!-- Parameters -->
+              <div class="space-y-4">
+                <!-- Speed -->
+                <div>
+                  <label class="block text-sm font-medium mb-1">Скорость: <span id="speed-val">40</span>%</label>
+                  <input id="speed" type="range" min="0" max="100" value="40"
+                    class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-blue-500" />
+                </div>
+
+                <!-- Timeout -->
+                <div class="flex items-center justify-between p-3 bg-gray-700 rounded-xl">
+                  <div>
+                    <label class="block text-sm font-medium">Таймаут (мс)</label>
+                    <input id="timeout" type="number" value="1000" disabled
+                      class="bg-transparent text-gray-400 focus:outline-none w-20" />
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" onchange="toggleInput('timeout', this)" class="sr-only peer" />
+                    <div class="w-11 h-6 bg-gray-600 rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-blue-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+                  </label>
+                </div>
+
+                <!-- Min Distance -->
+                <div class="flex items-center justify-between p-3 bg-gray-700 rounded-xl">
+                  <div>
+                    <label class="block text-sm font-medium">Мин. дист (мм)</label>
+                    <input id="distance" type="number" value="200" disabled
+                      class="bg-transparent text-gray-400 focus:outline-none w-20" />
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" onchange="toggleInput('distance', this)" class="sr-only peer" />
+                    <div class="w-11 h-6 bg-gray-600 rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-blue-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Direction Buttons -->
+              <div class="flex flex-col items-center justify-center space-y-2">
+                <button id="btn-w" class="control-btn w-16 h-16 bg-gray-700 rounded-xl flex items-center justify-center text-2xl font-bold border-b-4 border-gray-900 shadow-lg">W</button>
+                <div class="flex space-x-2">
+                  <button id="btn-a" class="control-btn w-16 h-16 bg-gray-700 rounded-xl flex items-center justify-center text-2xl font-bold border-b-4 border-gray-900 shadow-lg">A</button>
+                  <button id="btn-s" class="control-btn w-16 h-16 bg-gray-700 rounded-xl flex items-center justify-center text-2xl font-bold border-b-4 border-gray-900 shadow-lg">S</button>
+                  <button id="btn-d" class="control-btn w-16 h-16 bg-gray-700 rounded-xl flex items-center justify-center text-2xl font-bold border-b-4 border-gray-900 shadow-lg">D</button>
+                </div>
+                <p class="text-xs text-gray-500 mt-4 uppercase">Используйте экранные кнопки или клавиатуру</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Servo and Carriage -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- Servo -->
+            <div class="bg-gray-800 p-6 rounded-2xl shadow-lg">
+              <h2 class="text-lg font-semibold mb-4">Сервопривод</h2>
+              <label class="block text-sm text-gray-400 mb-2">Угол: <span id="servo-val">90</span>°</label>
+              <input id="servo" type="range" min="0" max="180" value="90"
+                class="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-purple-500 mb-4" />
+              <button onclick="sendServo()"
+                class="w-full py-2 bg-purple-600 hover:bg-purple-700 rounded-xl font-medium transition-colors">
+                Установить угол
+              </button>
+            </div>
+
+            <!-- Carriage -->
+            <div class="bg-gray-800 p-6 rounded-2xl shadow-lg">
+              <h2 class="text-lg font-semibold mb-4">Каретка (мм)</h2>
+              <div class="flex space-x-2 mb-4">
+                <input id="carriage-dist" type="number" value="10"
+                  class="flex-1 bg-gray-700 rounded-xl px-4 py-2 focus:ring-2 focus:ring-blue-500 outline-none" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="sendCarriageUp()"
+                  class="py-2 bg-blue-600 hover:bg-blue-700 rounded-xl font-medium">Вверх</button>
+                <button onclick="sendCarriageDown()"
+                  class="py-2 bg-blue-600 hover:bg-blue-700 rounded-xl font-medium">Вниз</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status Side -->
+        <div class="space-y-8">
+          <div class="bg-gray-800 p-6 rounded-2xl shadow-lg h-full flex flex-col">
+            <div class="flex justify-between items-center mb-4">
+              <h2 class="text-xl font-semibold">Статус (JSON)</h2>
+              <button onclick="updateStatus()"
+                class="p-2 hover:bg-gray-700 rounded-full transition-colors text-blue-400">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                </svg>
+              </button>
+            </div>
+            <pre id="status-json"
+              class="status-card bg-black p-4 rounded-xl text-green-500 text-xs overflow-auto flex-1 border border-gray-700 shadow-inner min-h-[300px] whitespace-pre-wrap">Нажмите кнопку обновления</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toast Notifications -->
+      <div id="toast"
+        class="fixed bottom-8 right-8 bg-blue-600 text-white px-6 py-3 rounded-2xl shadow-2xl transform translate-y-24 transition-transform duration-300 pointer-events-none">
+        Команда отправлена
+      </div>
+    </div>
+
+    <script type="module">
+      import { initSliders } from "./js/ui.js";
+      import "./js/controls.js";
+
+      initSliders();
+    </script>
+  </body>
+</html>

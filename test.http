@@ -1,3 +1,13 @@
+### Register IP
+POST https://server.diplodocus-cobra.ts.net/
+Content-Type: application/json
+
+{
+    "ip": "1.2.3.5",
+    "name": "ESP32"
+}
+
+
 ###
 ### === ROBOT HTTP SERVER ===
 @ip = 192.168.3.11
