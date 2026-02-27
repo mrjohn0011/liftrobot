@@ -17,7 +17,7 @@ static Adafruit_VL53L0X sensorLeft;
 
 // Last measured values (mm)
 uint16_t distanceRight = 0;
-uint16_t distanceLeft  = 0;
+uint16_t distanceLeft = 0;
 
 // Flag: true after successful sensorsInit()
 static bool sensorsReady = false;
@@ -33,8 +33,8 @@ struct CalibSegment {
 };
 
 static const CalibSegment calibRight[] = {
-    {0,   0.417f,  64.6f},  // raw <  133: segment 100–120 mm
-    {133, 0.938f,  -4.8f},  // raw >= 133 && < 165: segment 120–150 mm
+    {0, 0.417f, 64.6f},     // raw <  133: segment 100–120 mm
+    {133, 0.938f, -4.8f},   // raw >= 133 && < 165: segment 120–150 mm
     {165, 1.087f, -29.4f},  // raw >= 165: segment 150–300 mm
 };
 
@@ -85,13 +85,14 @@ static TimerMs _sensorTimer(200, 1, 0);  // 200 ms, started, period
 void sensorsUpdate() {
     if (!sensorsReady) return;
     if (currentAction == ACTION_CARRIAGE_UP || currentAction == ACTION_CARRIAGE_DOWN ||
-        currentAction == ACTION_CARRIAGE_BACKOFF) return;
+        currentAction == ACTION_CARRIAGE_BACKOFF)
+        return;
     if (!_sensorTimer.tick()) return;
 
     if (sensorRight.isRangeComplete()) {
         VL53L0X_RangingMeasurementData_t m;
         sensorRight.getRangingMeasurement(&m, false);
-        if (m.RangeStatus != 4) {
+        if ((m.RangeStatus == 0 || m.RangeStatus == 2) && m.RangeMilliMeter < 8190) {
             distanceRight = applyCalib(m.RangeMilliMeter, calibRight, 3);
         }
     }
@@ -99,7 +100,7 @@ void sensorsUpdate() {
     if (sensorLeft.isRangeComplete()) {
         VL53L0X_RangingMeasurementData_t m;
         sensorLeft.getRangingMeasurement(&m, false);
-        if (m.RangeStatus != 4) {
+        if ((m.RangeStatus == 0 || m.RangeStatus == 2) && m.RangeMilliMeter < 8190) {
             distanceLeft = applyCalib(m.RangeMilliMeter, calibLeft, 3);
         }
     }

@@ -75,8 +75,8 @@ void setup() {
     }
 
     // Red steady: OTA update check
-    // ledSetMode(LED_OTA_UPDATING);
-    // checkForUpdate();
+    ledSetMode(LED_OTA_UPDATING);
+    checkForUpdate();
 
     // Configure STEP pin for stepper motor
     pinMode(STEP_PIN, OUTPUT);
@@ -91,6 +91,7 @@ void setup() {
     toggleCarriage(false);
 
     webServerInit();
+    ledSetMode(LED_RUNNING);
 }
 
 void loop() {
