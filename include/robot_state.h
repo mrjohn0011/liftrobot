@@ -1,5 +1,4 @@
 #pragma once
-#include <TimerMs.h>
 
 enum RobotAction {
     ACTION_IDLE,
@@ -9,12 +8,13 @@ enum RobotAction {
     ACTION_TURNING_LEFT,
     ACTION_CARRIAGE_UP,
     ACTION_CARRIAGE_DOWN,
-    ACTION_CARRIAGE_BACKOFF
+    ACTION_CARRIAGE_BACKOFF,
+    ACTION_SERVO
 };
 
 extern RobotAction currentAction;
 extern int currentSpeed;
+extern int currentServoAngle;
 
-extern TimerMs sensorTimer;
 
 const char* actionToString(RobotAction a);

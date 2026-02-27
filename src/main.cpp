@@ -20,9 +20,7 @@ Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver();
 // Global state
 RobotAction currentAction = ACTION_IDLE;
 int currentSpeed = 60;
-
-// Timers
-TimerMs sensorTimer(500, 1, 0);  // 500 ms, started, period
+int currentServoAngle = 90;
 
 const char* actionToString(RobotAction a) {
     switch (a) {
@@ -38,6 +36,8 @@ const char* actionToString(RobotAction a) {
             return "carriage_up";
         case ACTION_CARRIAGE_DOWN:
             return "carriage_down";
+        case ACTION_SERVO:
+            return "servo";
         default:
             return "idle";
     }
@@ -74,7 +74,7 @@ void setup() {
         http.end();
     }
 
-    // // Red steady: OTA update check
+    // Red steady: OTA update check
     // ledSetMode(LED_OTA_UPDATING);
     // checkForUpdate();
 
@@ -95,12 +95,8 @@ void setup() {
 
 void loop() {
     webServerHandle();
-
-    // Refresh sensor cache every 500 ms
-    // if (sensorTimer.tick()) {
-    //    sensorsRead();
-    // }
-
+    sensorsUpdate();
     motorsUpdate();
     carriageUpdate();
+    servoUpdate();
 }

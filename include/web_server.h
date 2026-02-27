@@ -7,6 +7,7 @@
 #include "log.h"
 #include "motors.h"
 #include "robot_state.h"
+#include "servo_control.h"
 
 WebServer server(80);
 
@@ -94,6 +95,21 @@ static void handleCarriageDown() {
     sendJson(200, "{\"action\":\"carriage_down\"}");
 }
 
+// POST /servo?angle=N
+static void handleServo() {
+    if (currentAction != ACTION_IDLE) {
+        sendError(409, "Robot is busy");
+        return;
+    }
+    if (!server.hasArg("angle")) {
+        sendError(400, "Missing angle");
+        return;
+    }
+    int angle = constrain(server.arg("angle").toInt(), 0, 180);
+    servoMoveTo(angle);
+    sendJson(200, "{\"action\":\"servo\"}");
+}
+
 // POST /stop
 static void handleStop() {
     if (currentAction == ACTION_IDLE) {
@@ -111,6 +127,7 @@ static void handleState() {
     JsonDocument doc;
     doc["action"] = actionToString(currentAction);
     doc["speed"] = currentSpeed;
+    doc["servo_angle"] = currentServoAngle;
     doc["distance_right_mm"] = distanceRight;
     doc["distance_left_mm"] = distanceLeft;
     String body;
@@ -127,6 +144,7 @@ void webServerInit() {
     server.on("/left", HTTP_POST, handleLeft);
     server.on("/carriage/up", HTTP_POST, handleCarriageUp);
     server.on("/carriage/down", HTTP_POST, handleCarriageDown);
+    server.on("/servo", HTTP_POST, handleServo);
     server.on("/stop", HTTP_POST, handleStop);
     server.on("/state", HTTP_GET, handleState);
     server.onNotFound(handleNotFound);

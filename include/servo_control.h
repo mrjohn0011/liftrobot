@@ -1,34 +1,48 @@
 #pragma once
 #include <Adafruit_PWMServoDriver.h>
+#include <TimerMs.h>
 
 #include "constants.h"
 #include "log.h"
 #include "motors.h"
+#include "robot_state.h"
 
 extern Adafruit_PWMServoDriver pwm;
 
-void toggleServo(bool enable) {
-    if (enable) {
-        stopMotors();
-        toggleTracks(false);
-        pwm.setPWMFreq(PWM_FREQ_SERVO);
-    }
-    pwm.setPin(SERVO_CHANNEL, 0);
-}
+// ── Internal state ────────────────────────────────────────────────────────────
+// 500 ms hold timer: servo needs ~300 ms to reach position at full speed.
+// After hold, PWM is cut and PCA9685 is switched back to motor frequency.
+static TimerMs _servoHoldTimer(500, 0, 1);  // 500 ms, stopped, one-shot
 
-// Moves MG90S servo to a given angle (0-180 degrees).
-// Stops all motors, switches PCA9685 to 50 Hz, moves servo,
-// then switches back to 1000 Hz for motors.
-void moveServo(int angle) {
+// ── Public API ────────────────────────────────────────────────────────────────
+
+// Move servo to angle (0-180°). Blocks motors for ~500 ms while servo travels.
+// Switches PCA9685 to 50 Hz, sends pulse, returns immediately.
+// servoUpdate() finishes the sequence non-blocking.
+void servoMoveTo(int angle) {
     angle = constrain(angle, 0, 180);
-    logPrint("Moving servo to %d degrees", angle);
 
-    // Map angle to pulse count (SERVO_MIN_PULSE..SERVO_MAX_PULSE)
+    // Stop motors and switch PCA9685 to 50 Hz for servo
+    motorsStop();
+    pwm.setPWMFreq(PWM_FREQ_SERVO);
+
     int pulse = map(angle, 0, 180, SERVO_MIN_PULSE, SERVO_MAX_PULSE);
     pwm.setPWM(SERVO_CHANNEL, 0, pulse);
 
-    // Hold position briefly so servo reaches target
-    delay(500);
+    currentServoAngle = angle;
+    currentAction = ACTION_SERVO;
+    _servoHoldTimer.restart();
+    logPrint("[Servo] Moving to %d deg (pulse %d)", angle, pulse);
+}
 
-    logPrint("Servo move done");
+// Call every loop() iteration.
+void servoUpdate() {
+    if (currentAction != ACTION_SERVO) return;
+    if (!_servoHoldTimer.tick()) return;
+
+    // Cut PWM and restore motor frequency
+    pwm.setPin(SERVO_CHANNEL, 0);
+    pwm.setPWMFreq(PWM_FREQ_MOTORS);
+    currentAction = ACTION_IDLE;
+    logPrint("[Servo] Done");
 }

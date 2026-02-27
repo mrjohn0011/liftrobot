@@ -1,6 +1,6 @@
 ###
 ### === ROBOT HTTP SERVER ===
-@ip = 192.168.2.11
+@ip = 192.168.3.11
 
 ### Состояние (датчики + текущее действие)
 GET http://{{ip}}/state
@@ -19,7 +19,8 @@ POST http://{{ip}}/backward
 ### Поворот вправо
 POST http://{{ip}}/right
 
-###
+### Сервопривод
+POST http://{{ip}}/servo?angle=90
 
 ### Поворот влево
 POST http://{{ip}}/left

@@ -1,7 +1,7 @@
 #pragma once
 #include <Adafruit_PWMServoDriver.h>
 #include <Adafruit_VL53L0X.h>
-#include <math.h>
+#include <TimerMs.h>
 
 #include "Wire.h"
 #include "constants.h"
@@ -16,8 +16,8 @@ static Adafruit_VL53L0X sensorRight;
 static Adafruit_VL53L0X sensorLeft;
 
 // Last measured values (mm)
-static uint16_t distanceRight = 0;
-static uint16_t distanceLeft = 0;
+uint16_t distanceRight = 0;
+uint16_t distanceLeft  = 0;
 
 // Flag: true after successful sensorsInit()
 static bool sensorsReady = false;
@@ -57,7 +57,6 @@ static uint16_t applyCalib(uint16_t raw, const CalibSegment* segs, uint8_t count
 }
 
 bool sensorsInit() {
-    // Wire and Wire1 are already initialized in main.cpp
     if (!sensorRight.begin(VL53L0X_I2C_ADDR, false, &Wire)) {
         logPrint("[Sensor] ERROR: right VL53L0X init failed (SDA=%d SCL=%d)", SDA_PIN, SCL_PIN);
         return false;
@@ -70,29 +69,38 @@ bool sensorsInit() {
     }
     logPrint("[Sensor] Left VL53L0X OK at 0x%02X", VL53L0X_I2C_ADDR);
 
+    // Start continuous measurement mode (~timingBudget interval)
+    sensorRight.startRangeContinuous();
+    sensorLeft.startRangeContinuous();
+
     sensorsReady = true;
-    logPrint("[Sensor] Both sensors ready");
+    logPrint("[Sensor] Both sensors ready, continuous mode started");
     return true;
 }
 
-bool sensorsRead() {
-    VL53L0X_RangingMeasurementData_t measureRight;
-    VL53L0X_RangingMeasurementData_t measureLeft;
+// Call every loop() — reads sensors at most once per 200 ms, non-blocking.
+// Skipped entirely while carriage is moving to avoid I2C jitter on step timer.
+static TimerMs _sensorTimer(200, 1, 0);  // 200 ms, started, period
 
-    sensorRight.rangingTest(&measureRight, false);
-    sensorLeft.rangingTest(&measureLeft, false);
+void sensorsUpdate() {
+    if (!sensorsReady) return;
+    if (currentAction == ACTION_CARRIAGE_UP || currentAction == ACTION_CARRIAGE_DOWN ||
+        currentAction == ACTION_CARRIAGE_BACKOFF) return;
+    if (!_sensorTimer.tick()) return;
 
-    if (measureRight.RangeStatus != 4) {
-        distanceRight = applyCalib(measureRight.RangeMilliMeter, calibRight, 3);
-    } else {
-        logPrint("Right: out of range");
+    if (sensorRight.isRangeComplete()) {
+        VL53L0X_RangingMeasurementData_t m;
+        sensorRight.getRangingMeasurement(&m, false);
+        if (m.RangeStatus != 4) {
+            distanceRight = applyCalib(m.RangeMilliMeter, calibRight, 3);
+        }
     }
 
-    if (measureLeft.RangeStatus != 4) {
-        distanceLeft = applyCalib(measureLeft.RangeMilliMeter, calibLeft, 3);
-    } else {
-        logPrint("Left: out of range");
+    if (sensorLeft.isRangeComplete()) {
+        VL53L0X_RangingMeasurementData_t m;
+        sensorLeft.getRangingMeasurement(&m, false);
+        if (m.RangeStatus != 4) {
+            distanceLeft = applyCalib(m.RangeMilliMeter, calibLeft, 3);
+        }
     }
-
-    return (measureRight.RangeStatus != 4) && (measureLeft.RangeStatus != 4);
 }
