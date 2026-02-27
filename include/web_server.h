@@ -24,7 +24,7 @@ static int parseSpeed() {
     if (server.hasArg("speed")) {
         return constrain(server.arg("speed").toInt(), 0, 100);
     }
-    return currentSpeed;
+    return DEFAULT_SPEED;
 }
 
 static std::function<bool()> makeTimeout(uint32_t ms) {
@@ -34,28 +34,40 @@ static std::function<bool()> makeTimeout(uint32_t ms) {
 
 // POST /forward
 static void handleForward() {
-    if (currentAction != ACTION_IDLE) { sendError(409, "Robot is busy"); return; }
+    if (currentAction != ACTION_IDLE) {
+        sendError(409, "Robot is busy");
+        return;
+    }
     motorsStartMoveUntil(true, makeTimeout(1000), parseSpeed());
     sendJson(200, "{\"action\":\"forward\"}");
 }
 
 // POST /backward
 static void handleBackward() {
-    if (currentAction != ACTION_IDLE) { sendError(409, "Robot is busy"); return; }
+    if (currentAction != ACTION_IDLE) {
+        sendError(409, "Robot is busy");
+        return;
+    }
     motorsStartMoveUntil(false, makeTimeout(1000), parseSpeed());
     sendJson(200, "{\"action\":\"backward\"}");
 }
 
 // POST /right
 static void handleRight() {
-    if (currentAction != ACTION_IDLE) { sendError(409, "Robot is busy"); return; }
+    if (currentAction != ACTION_IDLE) {
+        sendError(409, "Robot is busy");
+        return;
+    }
     motorsStartTurnUntil(true, makeTimeout(1000), parseSpeed());
     sendJson(200, "{\"action\":\"turning_right\"}");
 }
 
 // POST /left
 static void handleLeft() {
-    if (currentAction != ACTION_IDLE) { sendError(409, "Robot is busy"); return; }
+    if (currentAction != ACTION_IDLE) {
+        sendError(409, "Robot is busy");
+        return;
+    }
     motorsStartTurnUntil(false, makeTimeout(1000), parseSpeed());
     sendJson(200, "{\"action\":\"turning_left\"}");
 }

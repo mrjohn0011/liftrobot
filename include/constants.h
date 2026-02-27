@@ -78,3 +78,9 @@ inline const char *webhookUrl = "https://mrjohn.goweb.kz/robot.php";
 #define SENSORS_USONIC_MM 155  // Distance between sensors and ultrasonic sensor in mm
 #define SENSOR_BASELINE_MM 40  // Physical distance between sensors in mm
 #define VL53L0X_I2C_ADDR 0x29  // Default VL53L0X address
+
+// Speed constants
+#define DEFAULT_SPEED 40
+#define FULL_SPEED_MPS 1          // Full speed in meters per second (friction included)
+#define FULL_TURN_DEG_PER_S 360   // Full turn speed in degrees per second (friction included)
+#define FRICTION_COEFFICIENT 1.1  // Empirical friction coefficient for speed calculations

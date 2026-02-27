@@ -7,23 +7,22 @@ GET http://{{ip}}/state
 
 ###
 
-### Вперёд (скорость 50%)
 POST http://{{ip}}/forward?speed=50
 
 ###
 
-### Назад (скорость по умолчанию 60%)
+### Назад (скорость по умолчанию 40%)
 POST http://{{ip}}/backward
 
 ###
 
 ### Поворот вправо
-POST http://{{ip}}/right?speed=60
+POST http://{{ip}}/right
 
 ###
 
 ### Поворот влево
-POST http://{{ip}}/left?speed=60
+POST http://{{ip}}/left
 
 ###
 

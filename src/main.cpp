@@ -68,7 +68,7 @@ void setup() {
         HTTPClient http;
         http.begin(webhookUrl);
         http.addHeader("Content-Type", "application/json");
-        String body = "{\"ip\":\"" + ip + "\"}";
+        String body = "{\"ip\":\"" + ip + "\", \"name\":\"ESP32\"}";
         int code = http.POST(body);
         logPrint("[Webhook] POST %s → %d", webhookUrl, code);
         http.end();
