@@ -7,12 +7,38 @@ GET http://{{ip}}/state
 
 ###
 
+### Вперёд (скорость 50%, бесконечно)
 POST http://{{ip}}/forward?speed=50
 
 ###
 
-### Назад (скорость по умолчанию 40%)
+### Вперёд 2 секунды
+POST http://{{ip}}/forward?speed=50&timeout=2000
+
+###
+
+### Вперёд до препятствия ближе 300 мм
+POST http://{{ip}}/forward?speed=50&minDistance=300
+
+###
+
+### Вперёд: таймаут 5с и стоп если ближе 200 мм
+POST http://{{ip}}/forward?speed=50&timeout=5000&minDistance=200
+
+###
+
+### Назад (скорость по умолчанию 40%, бесконечно)
 POST http://{{ip}}/backward
+
+###
+
+### Назад 2 секунды
+POST http://{{ip}}/backward?timeout=2000
+
+###
+
+### Назад пока дальний датчик не покажет > 500 мм
+POST http://{{ip}}/backward?minDistance=500
 
 ###
 
