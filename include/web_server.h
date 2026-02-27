@@ -46,6 +46,7 @@ static std::function<bool()> makeStopCondition(bool forward) {
         if (hasTimeout && millis() >= deadline) return true;
         if (hasDist) {
             int dR = distanceRight, dL = distanceLeft;
+            if (dR == 0 && dL == 0) return false;  // no valid reading, don't stop
             if (forward) {
                 // Stop when closest obstacle is nearer than minDist
                 int d = min(dR, dL);

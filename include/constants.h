@@ -75,9 +75,10 @@ inline const char *webhookUrl = "https://server.diplodocus-cobra.ts.net/";
 #define LED_PWM_FULL 0
 
 // VL53L0X distance sensors
-#define SENSORS_USONIC_MM 155  // Distance between sensors and ultrasonic sensor in mm
-#define SENSOR_BASELINE_MM 40  // Physical distance between sensors in mm
-#define VL53L0X_I2C_ADDR 0x29  // Default VL53L0X address
+#define SENSORS_USONIC_MM 155         // Distance between sensors and ultrasonic sensor in mm
+#define SENSOR_BASELINE_MM 40         // Physical distance between sensors in mm
+#define VL53L0X_I2C_ADDR 0x29         // Default VL53L0X address
+#define VL53L0X_MAX_DISTANCE_MM 8190  // Out of range value from VL53L0X
 
 // Speed constants
 #define DEFAULT_SPEED 40
