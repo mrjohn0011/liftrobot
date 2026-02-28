@@ -58,11 +58,18 @@ async def _proxy(path: str, method: str, query_params: dict | None = None):
     ip = _robot_ip()
     url = f"http://{ip}{path}"
     print(f"Proxying {method} {url} params={query_params}")
-    async with httpx.AsyncClient(timeout=5.0) as client:
-        if method == "GET":
-            resp = await client.get(url, params=query_params)
-        else:
-            resp = await client.post(url, params=query_params)
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            if method == "GET":
+                resp = await client.get(url, params=query_params)
+            else:
+                resp = await client.post(url, params=query_params)
+    except httpx.TimeoutException:
+        raise HTTPException(status_code=504, detail="Robot request timed out")
+    except httpx.ConnectError:
+        raise HTTPException(status_code=502, detail="Could not connect to robot")
+    except httpx.HTTPError as e:
+        raise HTTPException(status_code=502, detail=f"Robot request failed: {e}")
     return JSONResponse(status_code=resp.status_code, content=resp.json() if resp.content else {})
 
 

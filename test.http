@@ -3,7 +3,7 @@ POST https://server.diplodocus-cobra.ts.net/
 Content-Type: application/json
 
 {
-    "ip": "1.2.3.5",
+    "ip": "192.168.3.11",
     "name": "ESP32"
 }
 
@@ -18,7 +18,7 @@ GET http://{{ip}}/state
 ###
 
 ### Вперёд (скорость 50%, бесконечно)
-POST http://{{ip}}/forward?speed=50
+POST http://{{ip}}/forward?speed=100
 
 ###
 
@@ -28,12 +28,12 @@ POST http://{{ip}}/forward?speed=50&timeout=2000
 ###
 
 ### Вперёд до препятствия ближе 300 мм
-POST http://{{ip}}/forward?speed=50&minDistance=300
+POST http://{{ip}}/forward?speed=30&minDistance=100
 
 ###
 
 ### Вперёд: таймаут 5с и стоп если ближе 200 мм
-POST http://{{ip}}/forward?speed=50&timeout=5000&minDistance=200
+POST http://{{ip}}/backward?speed=30&&minDistance=300
 
 ###
 
@@ -53,7 +53,7 @@ POST http://{{ip}}/backward?minDistance=500
 ###
 
 ### Поворот вправо
-POST http://{{ip}}/right
+POST http://{{ip}}/right?speed=30
 
 ### Сервопривод
 POST http://{{ip}}/servo?angle=90
