@@ -28,19 +28,23 @@ static int parseSpeed() {
     return DEFAULT_SPEED;
 }
 
+static int parseTimeout() {
+    return server.hasArg("timeout") ? server.arg("timeout").toInt() : 0;
+}
+
+static int parseMinDistance() {
+    return server.hasArg("minDistance") ? server.arg("minDistance").toInt() : 0;
+}
+
 // Build a combined stop condition from optional timeout (ms) and minDistance (mm).
 // Returns nullptr if neither is specified (run indefinitely).
-static std::function<bool()> makeStopCondition(bool forward) {
-    bool hasTimeout = server.hasArg("timeout");
-    bool hasDist = server.hasArg("minDistance");
-
-    uint32_t deadline = 0;
-    int minDist = 0;
-
-    if (hasTimeout) deadline = millis() + (uint32_t)server.arg("timeout").toInt();
-    if (hasDist) minDist = server.arg("minDistance").toInt();
+static std::function<bool()> makeStopCondition(bool forward, int timeoutMs, int minDist) {
+    bool hasTimeout = timeoutMs > 0;
+    bool hasDist = minDist > 0;
 
     if (!hasTimeout && !hasDist) return nullptr;
+
+    uint32_t deadline = hasTimeout ? millis() + (uint32_t)timeoutMs : 0;
 
     return [deadline, minDist, hasTimeout, hasDist, forward]() -> bool {
         if (hasTimeout && millis() >= deadline) return true;
@@ -67,7 +71,8 @@ static void handleForward() {
         sendError(409, "Robot is busy");
         return;
     }
-    motorsStartMoveUntil(true, makeStopCondition(true), parseSpeed());
+    int speed = parseSpeed(), ms = parseTimeout(), dist = parseMinDistance();
+    motorsStartMoveUntil(true, makeStopCondition(true, ms, dist), speed);
     sendJson(200, "{\"action\":\"forward\"}");
 }
 
@@ -77,7 +82,8 @@ static void handleBackward() {
         sendError(409, "Robot is busy");
         return;
     }
-    motorsStartMoveUntil(false, makeStopCondition(false), parseSpeed());
+    int speed = parseSpeed(), ms = parseTimeout(), dist = parseMinDistance();
+    motorsStartMoveUntil(false, makeStopCondition(false, ms, dist), speed);
     sendJson(200, "{\"action\":\"backward\"}");
 }
 
@@ -87,7 +93,8 @@ static void handleRight() {
         sendError(409, "Robot is busy");
         return;
     }
-    motorsStartTurnUntil(true, makeStopCondition(true), parseSpeed());
+    int speed = parseSpeed(), ms = parseTimeout(), dist = parseMinDistance();
+    motorsStartTurnUntil(true, makeStopCondition(true, ms, dist), speed);
     sendJson(200, "{\"action\":\"turning_right\"}");
 }
 
@@ -97,7 +104,8 @@ static void handleLeft() {
         sendError(409, "Robot is busy");
         return;
     }
-    motorsStartTurnUntil(false, makeStopCondition(true), parseSpeed());
+    int speed = parseSpeed(), ms = parseTimeout(), dist = parseMinDistance();
+    motorsStartTurnUntil(false, makeStopCondition(true, ms, dist), speed);
     sendJson(200, "{\"action\":\"turning_left\"}");
 }
 
