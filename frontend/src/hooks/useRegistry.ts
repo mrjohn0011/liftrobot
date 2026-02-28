@@ -1,11 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
-import { robotApi } from '../api/robot';
+import { useQuery } from "@tanstack/react-query";
+import { robotApi } from "../api/robot";
 
 export function useRegistry() {
   return useQuery({
-    queryKey: ['registry'],
+    queryKey: ["registry"],
     queryFn: robotApi.registry,
-    refetchInterval: 10_000,
+    refetchInterval: 2000,
     retry: false,
   });
 }

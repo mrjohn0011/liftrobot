@@ -17,13 +17,16 @@ export async function apiGet<T>(path: string): Promise<T> {
 
 export async function apiPost(
   path: string,
-  params: object = {},
+  params: object = {}
 ): Promise<unknown> {
   const url = new URL(path, window.location.origin);
-  for (const [k, v] of Object.entries(params) as [string, number | string | undefined][]) {
+  for (const [k, v] of Object.entries(params) as [
+    string,
+    number | string | undefined
+  ][]) {
     if (v !== undefined) url.searchParams.set(k, String(v));
   }
-  const res = await fetch(url.toString(), { method: 'POST' });
+  const res = await fetch(url.toString(), { method: "POST" });
   if (!res.ok) {
     throw new Error(await parseError(res));
   }

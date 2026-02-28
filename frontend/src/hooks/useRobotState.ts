@@ -5,7 +5,6 @@ export function useRobotState() {
   return useQuery({
     queryKey: ["robotState"],
     queryFn: robotApi.state,
-    enabled: false,
     retry: false,
   });
 }
