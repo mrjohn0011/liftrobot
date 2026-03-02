@@ -4,7 +4,6 @@ import { useCarriage } from '../hooks/useCarriage';
 export function CarriageControl() {
   const [mm, setMm] = useState(10);
   const { up, down } = useCarriage();
-  const isPending = up.isPending || down.isPending;
 
   return (
     <div className="bg-gray-800 p-6 rounded-2xl shadow-lg">
@@ -22,14 +21,12 @@ export function CarriageControl() {
       <div className="grid grid-cols-2 gap-2">
         <button
           onClick={() => up.mutate(mm)}
-          disabled={isPending}
           className="py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl font-medium transition-colors"
         >
           Вверх
         </button>
         <button
           onClick={() => down.mutate(mm)}
-          disabled={isPending}
           className="py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl font-medium transition-colors"
         >
           Вниз

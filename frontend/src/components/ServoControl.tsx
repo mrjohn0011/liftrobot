@@ -23,7 +23,6 @@ export function ServoControl() {
         </div>
         <button
           onClick={() => servo.mutate(angle)}
-          disabled={servo.isPending}
           className="w-full py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl font-medium transition-colors"
         >
           Установить

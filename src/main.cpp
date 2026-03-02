@@ -1,5 +1,4 @@
 #include <Adafruit_PWMServoDriver.h>
-#include <HTTPClient.h>
 #include <TimerMs.h>
 #include <WiFi.h>
 
@@ -63,16 +62,6 @@ void setup() {
     }
     String ip = WiFi.localIP().toString();
     logPrint("Connected. IP: %s", ip.c_str());
-
-    if (strlen(webhookUrl) > 0) {
-        HTTPClient http;
-        http.begin(webhookUrl);
-        http.addHeader("Content-Type", "application/json");
-        String body = "{\"ip\":\"" + ip + "\", \"name\":\"ESP32\"}";
-        int code = http.POST(body);
-        logPrint("[Webhook] POST %s → %d", webhookUrl, code);
-        http.end();
-    }
 
     // Red steady: OTA update check
     ledSetMode(LED_OTA_UPDATING);

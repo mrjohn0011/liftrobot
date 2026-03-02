@@ -1,17 +1,13 @@
-import { apiGet, apiPost } from './client';
-import type { MovementParams, Registry, RobotState } from './types';
+import { wsSend } from './ws';
+import type { MovementParams } from './types';
 
 export const robotApi = {
-  state: () => apiGet<RobotState>('/robot/state'),
-  registry: () => apiGet<Registry>('/registry'),
-
-  forward:  (p: MovementParams) => apiPost('/robot/forward',  p),
-  backward: (p: MovementParams) => apiPost('/robot/backward', p),
-  right:    (p: MovementParams) => apiPost('/robot/right',    p),
-  left:     (p: MovementParams) => apiPost('/robot/left',     p),
-  stop:     ()                  => apiPost('/robot/stop'),
-
-  carriageUp:   (mm: number) => apiPost('/robot/carriage/up',   { mm }),
-  carriageDown: (mm: number) => apiPost('/robot/carriage/down', { mm }),
-  servo:        (angle: number) => apiPost('/robot/servo',      { angle }),
+  forward:     (p: MovementParams) => wsSend({ cmd: 'forward',      ...p }),
+  backward:    (p: MovementParams) => wsSend({ cmd: 'backward',     ...p }),
+  right:       (p: MovementParams) => wsSend({ cmd: 'right',        ...p }),
+  left:        (p: MovementParams) => wsSend({ cmd: 'left',         ...p }),
+  stop:        ()                  => wsSend({ cmd: 'stop' }),
+  carriageUp:  (mm: number)        => wsSend({ cmd: 'carriage_up',   mm }),
+  carriageDown:(mm: number)        => wsSend({ cmd: 'carriage_down', mm }),
+  servo:       (angle: number)     => wsSend({ cmd: 'servo', angle }),
 };
