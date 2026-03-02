@@ -1,6 +1,7 @@
+import asyncio
 import json
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, FileResponse
+from fastapi.responses import HTMLResponse, FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
@@ -63,8 +64,9 @@ async def robot_endpoint(ws: WebSocket):
 async def ui_endpoint(ws: WebSocket):
     await ws.accept()
     ui_clients.add(ws)
-    # Inform new client of current robot status immediately
+    # Inform new client of current robot and camera status immediately
     await ws.send_text(json.dumps({"type": "robot_status", "connected": robot_ws is not None}))
+    await ws.send_text(json.dumps({"type": "camera_status", "connected": camera_ws is not None}))
     print(f"UI client connected ({len(ui_clients)} total)")
     try:
         async for msg in ws.iter_text():
@@ -76,3 +78,69 @@ async def ui_endpoint(ws: WebSocket):
     finally:
         ui_clients.discard(ws)
         print(f"UI client disconnected ({len(ui_clients)} remaining)")
+
+
+# ── Camera ────────────────────────────────────────────────────────────────────
+
+camera_ws: WebSocket | None = None
+
+# Per-subscriber queues for MJPEG fan-out. maxsize=2 drops frames for slow clients.
+stream_queues: set[asyncio.Queue[bytes]] = set()
+
+
+async def _broadcast_camera_status(connected: bool):
+    msg = json.dumps({"type": "camera_status", "connected": connected})
+    for ui in list(ui_clients):
+        try:
+            await ui.send_text(msg)
+        except Exception:
+            ui_clients.discard(ui)
+
+
+@app.websocket("/camera")
+async def camera_endpoint(ws: WebSocket):
+    global camera_ws
+    await ws.accept()
+    camera_ws = ws
+    print("Camera connected")
+    await _broadcast_camera_status(True)
+    try:
+        async for frame_bytes in ws.iter_bytes():
+            for q in list(stream_queues):
+                try:
+                    q.put_nowait(frame_bytes)
+                except asyncio.QueueFull:
+                    pass  # drop frame for slow subscriber
+    except WebSocketDisconnect:
+        pass
+    finally:
+        camera_ws = None
+        print("Camera disconnected")
+        await _broadcast_camera_status(False)
+
+
+@app.get("/stream")
+async def mjpeg_stream():
+    """MJPEG stream — use as <img src="/stream"> in the browser."""
+    q: asyncio.Queue[bytes] = asyncio.Queue(maxsize=2)
+    stream_queues.add(q)
+
+    async def generate():
+        try:
+            while True:
+                frame = await q.get()
+                yield (
+                    b"--frame\r\n"
+                    b"Content-Type: image/jpeg\r\n"
+                    b"Content-Length: " + str(len(frame)).encode() + b"\r\n"
+                    b"\r\n" + frame + b"\r\n"
+                )
+        except asyncio.CancelledError:
+            pass
+        finally:
+            stream_queues.discard(q)
+
+    return StreamingResponse(
+        generate(),
+        media_type="multipart/x-mixed-replace; boundary=frame",
+    )

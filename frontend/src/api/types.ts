@@ -15,3 +15,8 @@ export interface RobotState {
 export type Registry = Record<string, string>;
 
 export type Direction = 'w' | 'a' | 's' | 'd';
+
+export interface CameraStatusMessage {
+  type: 'camera_status';
+  connected: boolean;
+}

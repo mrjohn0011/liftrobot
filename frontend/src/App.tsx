@@ -3,6 +3,7 @@ import { MovementControls } from './components/MovementControls';
 import { ServoControl } from './components/ServoControl';
 import { CarriageControl } from './components/CarriageControl';
 import { StatusPanel } from './components/StatusPanel';
+import { CameraFeed } from './components/CameraFeed';
 import { Toast } from './components/Toast';
 import { MovementParamsProvider } from './context/MovementParamsContext';
 
@@ -20,7 +21,8 @@ export function App() {
                 <CarriageControl />
               </div>
             </div>
-            <div className="lg:col-span-1">
+            <div className="lg:col-span-1 flex flex-col gap-6">
+              <CameraFeed />
               <StatusPanel />
             </div>
           </div>
