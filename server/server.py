@@ -1,9 +1,10 @@
-import asyncio
 import json
+import httpx
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse, FileResponse, StreamingResponse
+from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
+from pydantic import BaseModel
 
 BASE_DIR = Path(__file__).parent
 FRONTEND_DIR = BASE_DIR.parent / "frontend"
@@ -64,9 +65,8 @@ async def robot_endpoint(ws: WebSocket):
 async def ui_endpoint(ws: WebSocket):
     await ws.accept()
     ui_clients.add(ws)
-    # Inform new client of current robot and camera status immediately
+    # Inform new client of current robot status immediately
     await ws.send_text(json.dumps({"type": "robot_status", "connected": robot_ws is not None}))
-    await ws.send_text(json.dumps({"type": "camera_status", "connected": camera_ws is not None}))
     print(f"UI client connected ({len(ui_clients)} total)")
     try:
         async for msg in ws.iter_text():
@@ -82,65 +82,37 @@ async def ui_endpoint(ws: WebSocket):
 
 # ── Camera ────────────────────────────────────────────────────────────────────
 
-camera_ws: WebSocket | None = None
+GO2RTC_URL = "http://localhost:1984"
+STREAM_NAME = "esp32_cam"
 
-# Per-subscriber queues for MJPEG fan-out. maxsize=2 drops frames for slow clients.
-stream_queues: set[asyncio.Queue[bytes]] = set()
-
-
-async def _broadcast_camera_status(connected: bool):
-    msg = json.dumps({"type": "camera_status", "connected": connected})
-    for ui in list(ui_clients):
-        try:
-            await ui.send_text(msg)
-        except Exception:
-            ui_clients.discard(ui)
+camera_ip: str | None = None
+camera_name: str = ""
 
 
-@app.websocket("/camera")
-async def camera_endpoint(ws: WebSocket):
-    global camera_ws
-    await ws.accept()
-    camera_ws = ws
-    print("Camera connected")
-    await _broadcast_camera_status(True)
+class CameraRegistration(BaseModel):
+    ip: str
+    name: str = ""
+
+
+@app.post("/register-camera/")
+async def register_camera(body: CameraRegistration):
+    global camera_ip, camera_name
+    camera_ip = body.ip
+    camera_name = body.name
+    src = f"http://{body.ip}:81/stream"
     try:
-        async for frame_bytes in ws.iter_bytes():
-            for q in list(stream_queues):
-                try:
-                    q.put_nowait(frame_bytes)
-                except asyncio.QueueFull:
-                    pass  # drop frame for slow subscriber
-    except WebSocketDisconnect:
-        pass
-    finally:
-        camera_ws = None
-        print("Camera disconnected")
-        await _broadcast_camera_status(False)
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.put(
+                f"{GO2RTC_URL}/api/streams",
+                params={"name": STREAM_NAME, "src": src},
+            )
+            resp.raise_for_status()
+    except httpx.HTTPError as e:
+        return {"ok": False, "error": str(e)}
+    print(f"Camera registered: ip={camera_ip}, name={camera_name!r}")
+    return {"ok": True}
 
 
-@app.get("/stream")
-async def mjpeg_stream():
-    """MJPEG stream — use as <img src="/stream"> in the browser."""
-    q: asyncio.Queue[bytes] = asyncio.Queue(maxsize=2)
-    stream_queues.add(q)
-
-    async def generate():
-        try:
-            while True:
-                frame = await q.get()
-                yield (
-                    b"--frame\r\n"
-                    b"Content-Type: image/jpeg\r\n"
-                    b"Content-Length: " + str(len(frame)).encode() + b"\r\n"
-                    b"\r\n" + frame + b"\r\n"
-                )
-        except asyncio.CancelledError:
-            pass
-        finally:
-            stream_queues.discard(q)
-
-    return StreamingResponse(
-        generate(),
-        media_type="multipart/x-mixed-replace; boundary=frame",
-    )
+@app.get("/camera-ip")
+async def get_camera_ip():
+    return {"ip": camera_ip, "name": camera_name}
