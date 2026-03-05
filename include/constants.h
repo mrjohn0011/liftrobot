@@ -29,11 +29,13 @@ inline const char *webhookUrl = "https://server.diplodocus-cobra.ts.net/";
 #define SCL1_PIN 19
 
 // PCA9685 channels for DRV8833 (track motors)
-#define MOTOR_A_IN2_CHANNEL 15  // AIN2
-#define MOTOR_A_IN1_CHANNEL 14  // AIN1
+#define MOTOR_A_IN2_CHANNEL 15  // AIN2 (Right track)
+#define MOTOR_A_IN1_CHANNEL 14  // AIN1 (Right track)
 #define MOTOR_STBY_CHANNEL 13   // STBY (Standby)
-#define MOTOR_B_IN1_CHANNEL 12  // BIN1
-#define MOTOR_B_IN2_CHANNEL 11  // BIN2
+#define MOTOR_B_IN1_CHANNEL 12  // BIN1 (Left track)
+#define MOTOR_B_IN2_CHANNEL 11  // BIN2 (Left track)
+#define MOTOR_A_PWM_CHANNEL 5   // PWM for motor A (Right track)
+#define MOTOR_B_PWM_CHANNEL 4   // PWM for motor B (Left track)
 
 // PCA9685 channels for DRV8825 (stepper motor)
 #define STEPPER_DIR_CHANNEL 8      // DIR
