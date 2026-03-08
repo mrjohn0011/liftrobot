@@ -12,10 +12,7 @@ inline const char *latestReleaseUrl = "https://api.github.com/repos/mrjohn0011/l
 
 inline const char *defaultVersion = "1.0.0";
 
-inline const char *webhookUrl = "https://server.diplodocus-cobra.ts.net/";
-
-// ESP32 STEP pin for DRV8825
-#define STEP_PIN 23
+#define SERVER_DOMAIN "server.diplodocus-cobra.ts.net"
 
 // Endstop switch pin
 #define ENDSTOP_PIN 34
@@ -28,7 +25,7 @@ inline const char *webhookUrl = "https://server.diplodocus-cobra.ts.net/";
 #define SDA1_PIN 18
 #define SCL1_PIN 19
 
-// PCA9685 channels for DRV8833 (track motors)
+// PCA9685 channels for TB6612FNG (track motors)
 #define MOTOR_A_IN2_CHANNEL 15  // AIN2 (Right track)
 #define MOTOR_A_IN1_CHANNEL 14  // AIN1 (Right track)
 #define MOTOR_STBY_CHANNEL 13   // STBY (Standby)
@@ -37,9 +34,10 @@ inline const char *webhookUrl = "https://server.diplodocus-cobra.ts.net/";
 #define MOTOR_A_PWM_CHANNEL 5   // PWM for motor A (Right track)
 #define MOTOR_B_PWM_CHANNEL 4   // PWM for motor B (Left track)
 
-// PCA9685 channels for DRV8825 (stepper motor)
-#define STEPPER_DIR_CHANNEL 8      // DIR
-#define STEPPER_ENABLE_CHANNEL 10  // ENABLE
+// DRV8825 (stepper motor)
+#define STEPPER_DIR_CHANNEL 8      // DIR PCA9685 channel
+#define STEPPER_ENABLE_CHANNEL 10  // ENABLE PCA9685 channel
+#define STEP_PIN 23                // STEP (connected to GPIO23)
 
 // NEMA17 stepper motor constants
 #define STEPS_PER_MM 25    // Steps per millimeter (T8 axis with 8mm per rotation)
@@ -77,13 +75,9 @@ inline const char *webhookUrl = "https://server.diplodocus-cobra.ts.net/";
 #define LED_PWM_FULL 0
 
 // VL53L0X distance sensors
-#define SENSORS_USONIC_MM 155         // Distance between sensors and ultrasonic sensor in mm
-#define SENSOR_BASELINE_MM 40         // Physical distance between sensors in mm
+#define VL53L0X_BASELINE_MM 40        // Physical distance between sensors in mm
 #define VL53L0X_I2C_ADDR 0x29         // Default VL53L0X address
 #define VL53L0X_MAX_DISTANCE_MM 8190  // Out of range value from VL53L0X
 
 // Speed constants
 #define DEFAULT_SPEED 40
-#define FULL_SPEED_MPS 1          // Full speed in meters per second (friction included)
-#define FULL_TURN_DEG_PER_S 360   // Full turn speed in degrees per second (friction included)
-#define FRICTION_COEFFICIENT 1.1  // Empirical friction coefficient for speed calculations

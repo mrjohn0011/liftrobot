@@ -56,7 +56,10 @@ static std::function<bool()> makeStopCondition(bool forward, int timeoutMs, int 
     uint32_t deadline = hasTimeout ? millis() + (uint32_t)timeoutMs : 0;
 
     return [deadline, minDist, hasTimeout, hasDist, forward]() -> bool {
-        if (hasTimeout && millis() >= deadline) return true;
+        if (hasTimeout && millis() >= deadline) {
+            logPrint("[Stop] timeout expired (deadline=%lu now=%lu)", deadline, millis());
+            return true;
+        }
         if (hasDist) {
             int dR = distanceRight, dL = distanceLeft;
             if (dR == 0 && dL == 0) return false;
@@ -77,49 +80,76 @@ static void dispatchCommand(JsonDocument& doc) {
     int speed = doc["speed"].is<int>() ? constrain((int)doc["speed"], 0, 100) : DEFAULT_SPEED;
     int ms = doc["timeout"] | 0;
     int dist = doc["minDistance"] | 0;
+    logPrint("[WS] cmd=%s speed=%d timeout=%d minDistance=%d (millis=%lu)", cmd, speed, ms, dist, millis());
 
     if (strcmp(cmd, "forward") == 0) {
-        if (currentAction != ACTION_IDLE) { sendAck(false, "Robot is busy"); return; }
+        if (currentAction != ACTION_IDLE) {
+            sendAck(false, "Robot is busy");
+            return;
+        }
         motorsStartMoveUntil(true, makeStopCondition(true, ms, dist), speed);
         sendAck(true, "forward");
 
     } else if (strcmp(cmd, "backward") == 0) {
-        if (currentAction != ACTION_IDLE) { sendAck(false, "Robot is busy"); return; }
+        if (currentAction != ACTION_IDLE) {
+            sendAck(false, "Robot is busy");
+            return;
+        }
         motorsStartMoveUntil(false, makeStopCondition(false, ms, dist), speed);
         sendAck(true, "backward");
 
     } else if (strcmp(cmd, "right") == 0) {
-        if (currentAction != ACTION_IDLE) { sendAck(false, "Robot is busy"); return; }
+        if (currentAction != ACTION_IDLE) {
+            sendAck(false, "Robot is busy");
+            return;
+        }
         motorsStartTurnUntil(true, makeStopCondition(true, ms, dist), speed);
         sendAck(true, "turning_right");
 
     } else if (strcmp(cmd, "left") == 0) {
-        if (currentAction != ACTION_IDLE) { sendAck(false, "Robot is busy"); return; }
+        if (currentAction != ACTION_IDLE) {
+            sendAck(false, "Robot is busy");
+            return;
+        }
         motorsStartTurnUntil(false, makeStopCondition(true, ms, dist), speed);
         sendAck(true, "turning_left");
 
     } else if (strcmp(cmd, "stop") == 0) {
-        if (currentAction == ACTION_IDLE) { sendAck(false, "Already stopped"); return; }
+        if (currentAction == ACTION_IDLE) {
+            sendAck(false, "Already stopped");
+            return;
+        }
         motorsStop();
         carriageStop();
-        logPrint("[WS] Stop");
         sendAck(true, "idle");
 
     } else if (strcmp(cmd, "carriage_up") == 0) {
-        if (currentAction != ACTION_IDLE) { sendAck(false, "Robot is busy"); return; }
+        if (currentAction != ACTION_IDLE) {
+            sendAck(false, "Robot is busy");
+            return;
+        }
         int mm = doc["mm"].is<int>() ? constrain((int)doc["mm"], 1, 200) : 200;
         carriageStart(mm);
         sendAck(true, "carriage_up");
 
     } else if (strcmp(cmd, "carriage_down") == 0) {
-        if (currentAction != ACTION_IDLE) { sendAck(false, "Robot is busy"); return; }
+        if (currentAction != ACTION_IDLE) {
+            sendAck(false, "Robot is busy");
+            return;
+        }
         int mm = doc["mm"].is<int>() ? constrain((int)doc["mm"], 1, 200) : 10;
         carriageStart(-mm);
         sendAck(true, "carriage_down");
 
     } else if (strcmp(cmd, "servo") == 0) {
-        if (currentAction != ACTION_IDLE) { sendAck(false, "Robot is busy"); return; }
-        if (!doc["angle"].is<int>()) { sendAck(false, "Missing angle"); return; }
+        if (currentAction != ACTION_IDLE) {
+            sendAck(false, "Robot is busy");
+            return;
+        }
+        if (!doc["angle"].is<int>()) {
+            sendAck(false, "Missing angle");
+            return;
+        }
         int angle = constrain((int)doc["angle"], 0, 180);
         servoMoveTo(angle);
         sendAck(true, "servo");
@@ -133,7 +163,7 @@ static void onWsEvent(WStype_t type, uint8_t* payload, size_t length) {
     switch (type) {
         case WStype_CONNECTED:
             wsConnected = true;
-            logPrint("[WS] Connected to server");
+            logPrint("[WS] Connected to server (millis=%lu)", millis());
             break;
         case WStype_DISCONNECTED:
             wsConnected = false;
@@ -155,7 +185,7 @@ static void onWsEvent(WStype_t type, uint8_t* payload, size_t length) {
 }
 
 void webServerInit() {
-    wsClient.beginSSL("server.diplodocus-cobra.ts.net", 443, "/robot");
+    wsClient.beginSSL(SERVER_DOMAIN, 443, "/robot");
     wsClient.onEvent(onWsEvent);
     wsClient.setReconnectInterval(5000);
     statePushTimer.start();

@@ -15,31 +15,34 @@ static std::function<bool()> _motorsStopCallback = nullptr;
 
 // ── Low-level ─────────────────────────────────────────────────────────────────
 void toggleTracks(bool enable) {
-    if (!enable) pwm.setPWMFreq(PWM_FREQ_MOTORS);
+    if (enable) pwm.setPWMFreq(PWM_FREQ_MOTORS);
     pwm.setPin(MOTOR_STBY_CHANNEL, enable ? 4096 : 0);
 }
 
-// Slow Decay mode for DRV8833:
-// Both INx are HIGH by default; speed is controlled by PWM on one pin (inverted).
-// Forward: IN1 = PWM(inverted), IN2 = HIGH
-// Backward: IN1 = HIGH, IN2 = PWM(inverted)
-// Stop: IN1 = HIGH, IN2 = HIGH (brake)
+// TB6612FNG mode:
+// Direction is set via IN1/IN2; speed is controlled by separate PWM pin.
+// Forward:  IN1 = HIGH, IN2 = LOW,  PWM = duty
+// Backward: IN1 = LOW,  IN2 = HIGH, PWM = duty
+// Stop:     IN1 = HIGH, IN2 = HIGH, PWM = 0 (brake)
 void setMotor(char motor, int speed) {
     int in1 = (motor == 'A') ? MOTOR_A_IN1_CHANNEL : MOTOR_B_IN1_CHANNEL;
     int in2 = (motor == 'A') ? MOTOR_A_IN2_CHANNEL : MOTOR_B_IN2_CHANNEL;
+    int pwmCh = (motor == 'A') ? MOTOR_A_PWM_CHANNEL : MOTOR_B_PWM_CHANNEL;
 
     int duty = constrain((int)(abs(speed) / 100.0f * MOTOR_FULL_SPEED), 0, MOTOR_FULL_SPEED);
-    int pwm_inv = MOTOR_FULL_SPEED - duty;
 
     if (speed > 0) {
-        pwm.setPWM(in1, 0, pwm_inv);
-        pwm.setPWM(in2, 0, MOTOR_FULL_SPEED);
+        pwm.setPin(in1, MOTOR_FULL_SPEED);
+        pwm.setPin(in2, 0);
+        pwm.setPWM(pwmCh, 0, duty);
     } else if (speed < 0) {
-        pwm.setPWM(in1, 0, MOTOR_FULL_SPEED);
-        pwm.setPWM(in2, 0, pwm_inv);
+        pwm.setPin(in1, 0);
+        pwm.setPin(in2, MOTOR_FULL_SPEED);
+        pwm.setPWM(pwmCh, 0, duty);
     } else {
-        pwm.setPWM(in1, 0, MOTOR_FULL_SPEED);  // Brake: both HIGH
-        pwm.setPWM(in2, 0, MOTOR_FULL_SPEED);
+        pwm.setPin(in1, MOTOR_FULL_SPEED);  // Brake: both HIGH
+        pwm.setPin(in2, MOTOR_FULL_SPEED);
+        pwm.setPin(pwmCh, 0);
     }
 }
 
