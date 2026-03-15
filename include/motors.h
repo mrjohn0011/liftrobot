@@ -23,7 +23,7 @@ void toggleTracks(bool enable) {
 // Direction is set via IN1/IN2; speed is controlled by separate PWM pin.
 // Forward:  IN1 = HIGH, IN2 = LOW,  PWM = duty
 // Backward: IN1 = LOW,  IN2 = HIGH, PWM = duty
-// Stop:     IN1 = HIGH, IN2 = HIGH, PWM = 0 (brake)
+// Stop:     IN1 = LOW,  IN2 = LOW,  PWM = 0 (coast)
 void setMotor(char motor, int speed) {
     int in1 = (motor == 'A') ? MOTOR_A_IN1_CHANNEL : MOTOR_B_IN1_CHANNEL;
     int in2 = (motor == 'A') ? MOTOR_A_IN2_CHANNEL : MOTOR_B_IN2_CHANNEL;
@@ -40,8 +40,8 @@ void setMotor(char motor, int speed) {
         pwm.setPin(in2, MOTOR_FULL_SPEED);
         pwm.setPWM(pwmCh, 0, duty);
     } else {
-        pwm.setPin(in1, MOTOR_FULL_SPEED);  // Brake: both HIGH
-        pwm.setPin(in2, MOTOR_FULL_SPEED);
+        pwm.setPin(in1, 0);  // Coast: both LOW
+        pwm.setPin(in2, 0);
         pwm.setPin(pwmCh, 0);
     }
 }
