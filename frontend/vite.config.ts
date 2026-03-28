@@ -6,7 +6,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/robot':    'http://localhost:8000',
+      '/robot':    { target: 'ws://localhost:8000', ws: true },
+      '/ui':       { target: 'ws://localhost:8000', ws: true },
       '/registry': 'http://localhost:8000',
     },
   },

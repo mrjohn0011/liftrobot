@@ -1,0 +1,42 @@
+services:
+  tailscale:
+    image: tailscale/tailscale:latest
+    hostname: server
+    ports:
+      - "1984:1984"
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_HOSTNAME=server
+      - TS_EXTRA_ARGS=
+      - TS_SERVE_CONFIG=/config/tailscale-serve.json
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./tailscale-serve.json:/config/tailscale-serve.json:ro
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    restart: unless-stopped
+
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      - GO2RTC_URL=http://localhost:1984
+    depends_on:
+      - tailscale
+      - go2rtc
+    network_mode: service:tailscale
+    restart: unless-stopped
+
+  go2rtc:
+    image: ghcr.io/alexxit/go2rtc:latest
+    volumes:
+      - ./go2rtc.yaml:/config/go2rtc.yaml:ro
+    restart: unless-stopped
+    network_mode: service:tailscale
+
+volumes:
+  tailscale-state:

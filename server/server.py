@@ -1,4 +1,5 @@
 import json
+import os
 import httpx
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, FileResponse
@@ -7,7 +8,8 @@ from pathlib import Path
 from pydantic import BaseModel
 
 BASE_DIR = Path(__file__).parent
-FRONTEND_DIR = BASE_DIR.parent / "frontend"
+# In Docker the frontend/dist is copied next to the server/ package dir
+FRONTEND_DIR = Path(os.environ.get("FRONTEND_DIR", str(BASE_DIR.parent / "frontend")))
 
 app = FastAPI(title="ESP32 Robot Server")
 
@@ -82,7 +84,7 @@ async def ui_endpoint(ws: WebSocket):
 
 # ── Camera ────────────────────────────────────────────────────────────────────
 
-GO2RTC_URL = "http://localhost:1984"
+GO2RTC_URL = os.environ.get("GO2RTC_URL", "http://localhost:1984")
 STREAM_NAME = "esp32_cam"
 
 camera_ip: str | None = None
