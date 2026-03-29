@@ -1,0 +1,29 @@
+services:
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      - GO2RTC_URL=http://go2rtc:1984
+    ports:
+      - "8000:8000"
+    depends_on:
+      - go2rtc
+    restart: unless-stopped
+
+  mock-robot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: python server/mock_robot.py --host server --port 8000
+    depends_on:
+      - server
+    restart: unless-stopped
+
+  go2rtc:
+    image: ghcr.io/alexxit/go2rtc:latest
+    volumes:
+      - ./go2rtc.yaml:/config/go2rtc.yaml:ro
+    ports:
+      - "1984:1984"
+    restart: unless-stopped

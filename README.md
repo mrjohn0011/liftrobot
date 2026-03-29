@@ -58,6 +58,20 @@ https://server.diplodocus-cobra.ts.net
 
 ---
 
+## Режим разработки (без Tailscale)
+
+Для локальной разработки без RPI и Tailscale используй `docker-compose.dev.yml`. Он поднимает сервер, go2rtc и мок-робот, который эмулирует ESP32.
+
+```bash
+docker compose -f docker-compose.dev.yml up --build
+```
+
+- Фронтенд: [http://localhost:8000](http://localhost:8000)
+- go2rtc: [http://localhost:1984](http://localhost:1984)
+- Мок-робот подключается автоматически и отвечает на все команды управления
+
+---
+
 ## Логи для отладки
 
 Все контейнеры сразу:
