@@ -38,7 +38,17 @@ docker compose up -d --build
 docker compose up -d
 ```
 
-### 3. Открой интерфейс
+### 3. Выпусти TLS-сертификат
+
+После первого запуска необходимо вручную выпустить сертификат для Tailscale Funnel:
+
+```bash
+docker compose exec tailscale tailscale cert server.diplodocus-cobra.ts.net
+```
+
+Без этого шага HTTPS-соединение будет обрываться (`ERR_CONNECTION_CLOSED`). Выполняется один раз — сертификат сохраняется в volume `tailscale-state` и автоматически обновляется.
+
+### 4. Открой интерфейс
 
 После запуска фронтенд доступен по адресу:
 
