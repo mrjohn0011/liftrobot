@@ -26,13 +26,15 @@ inline const char *defaultVersion = "1.0.0";
 #define SCL1_PIN 19
 
 // PCA9685 channels for TB6612FNG (track motors)
-#define MOTOR_A_IN2_CHANNEL 15  // AIN2 (Right track)
-#define MOTOR_A_IN1_CHANNEL 14  // AIN1 (Right track)
+// A = Left track, B = Right track (physical wiring)
+// IN1/IN2 swapped per-motor to correct direction per physical wiring
+#define MOTOR_A_IN1_CHANNEL 15  // AIN2 pin → acts as IN1 (Left track)
+#define MOTOR_A_IN2_CHANNEL 14  // AIN1 pin → acts as IN2 (Left track)
 #define MOTOR_STBY_CHANNEL 13   // STBY (Standby)
-#define MOTOR_B_IN1_CHANNEL 12  // BIN1 (Left track)
-#define MOTOR_B_IN2_CHANNEL 11  // BIN2 (Left track)
-#define MOTOR_A_PWM_CHANNEL 5   // PWM for motor A (Right track)
-#define MOTOR_B_PWM_CHANNEL 4   // PWM for motor B (Left track)
+#define MOTOR_B_IN2_CHANNEL 12  // BIN1 pin → acts as IN2 (Right track)
+#define MOTOR_B_IN1_CHANNEL 11  // BIN2 pin → acts as IN1 (Right track)
+#define MOTOR_A_PWM_CHANNEL 5   // PWM for motor A (Left track)
+#define MOTOR_B_PWM_CHANNEL 4   // PWM for motor B (Right track)
 
 // DRV8825 (stepper motor)
 #define STEPPER_DIR_CHANNEL 8      // DIR PCA9685 channel
