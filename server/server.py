@@ -13,6 +13,12 @@ FRONTEND_DIR = Path(os.environ.get("FRONTEND_DIR", str(BASE_DIR.parent / "fronte
 
 app = FastAPI(title="ESP32 Robot Server")
 
+
+@app.get("/health")
+async def health():
+    return {"ok": True}
+
+
 _dist_assets = FRONTEND_DIR / "dist" / "assets"
 if _dist_assets.exists():
     app.mount("/assets", StaticFiles(directory=str(_dist_assets)), name="assets")

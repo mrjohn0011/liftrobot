@@ -10,6 +10,12 @@ services:
     depends_on:
       - go2rtc
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
 
   mock-robot:
     build:
@@ -17,7 +23,8 @@ services:
       dockerfile: Dockerfile
     command: python server/mock_robot.py --host server --port 8000
     depends_on:
-      - server
+      server:
+        condition: service_healthy
     restart: unless-stopped
 
   go2rtc:
