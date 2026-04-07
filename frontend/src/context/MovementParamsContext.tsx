@@ -3,12 +3,10 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 interface MovementParamsState {
   speed: number;
   timeout: number;
-  timeoutEnabled: boolean;
   minDistance: number;
   minDistanceEnabled: boolean;
   setSpeed: (v: number) => void;
   setTimeout: (v: number) => void;
-  setTimeoutEnabled: (v: boolean) => void;
   setMinDistance: (v: number) => void;
   setMinDistanceEnabled: (v: boolean) => void;
 }
@@ -16,9 +14,8 @@ interface MovementParamsState {
 const MovementParamsContext = createContext<MovementParamsState | null>(null);
 
 export function MovementParamsProvider({ children }: { children: ReactNode }) {
-  const [speed, setSpeed] = useState(40);
-  const [timeout, setTimeout] = useState(1000);
-  const [timeoutEnabled, setTimeoutEnabled] = useState(false);
+  const [speed, setSpeed] = useState(45);
+  const [timeout, setTimeout] = useState(600);
   const [minDistance, setMinDistance] = useState(200);
   const [minDistanceEnabled, setMinDistanceEnabled] = useState(false);
 
@@ -27,7 +24,6 @@ export function MovementParamsProvider({ children }: { children: ReactNode }) {
       value={{
         speed, setSpeed,
         timeout, setTimeout,
-        timeoutEnabled, setTimeoutEnabled,
         minDistance, setMinDistance,
         minDistanceEnabled, setMinDistanceEnabled,
       }}

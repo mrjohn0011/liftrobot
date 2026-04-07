@@ -6,29 +6,32 @@ import { StatusPanel } from './components/StatusPanel';
 import { CameraFeed } from './components/CameraFeed';
 import { Toast } from './components/Toast';
 import { MovementParamsProvider } from './context/MovementParamsContext';
+import { RobotStateProvider } from './context/RobotStateContext';
 
 export function App() {
   return (
     <MovementParamsProvider>
-      <div className="min-h-screen bg-gray-900 text-white p-4 md:p-8">
-        <div className="max-w-6xl mx-auto">
-          <Header />
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 flex flex-col gap-6">
-              <MovementControls />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                <ServoControl />
-                <CarriageControl />
+      <RobotStateProvider>
+        <div className="min-h-screen bg-gray-900 text-white p-4 md:p-8">
+          <div className="max-w-6xl mx-auto">
+            <Header />
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2 flex flex-col gap-6 order-2 lg:order-1">
+                <MovementControls />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                  <ServoControl />
+                  <CarriageControl />
+                </div>
               </div>
-            </div>
-            <div className="lg:col-span-1 flex flex-col gap-6">
-              <CameraFeed />
-              <StatusPanel />
+              <div className="lg:col-span-1 flex flex-col gap-6 order-1 lg:order-2">
+                <CameraFeed />
+                <StatusPanel />
+              </div>
             </div>
           </div>
         </div>
-      </div>
-      <Toast />
+        <Toast />
+      </RobotStateProvider>
     </MovementParamsProvider>
   );
 }

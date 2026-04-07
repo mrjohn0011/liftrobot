@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { robotApi } from '../api/robot';
 import { ws } from '../api/ws';
 import { useMovementParams } from '../context/MovementParamsContext';
+import { useRobotBusy } from '../context/RobotStateContext';
 import { useToast } from '../context/ToastContext';
 import type { Direction, MovementParams } from '../api/types';
 
@@ -15,10 +16,10 @@ const DIRECTION_FN: Record<Direction, (p: MovementParams) => void> = {
 export function useMovement() {
   const { showToast } = useToast();
   const params = useMovementParams();
-  const activeKeysRef = useRef<Set<Direction>>(new Set());
-  const [pressedKeys, setPressedKeys] = useState<Set<Direction>>(new Set());
+  const busy = useRobotBusy();
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
 
-  // Listen for ack errors from robot
   useEffect(() => {
     function onMessage(event: MessageEvent) {
       try {
@@ -34,30 +35,17 @@ export function useMovement() {
     return () => ws.removeEventListener('message', onMessage);
   }, [showToast]);
 
-  const robotStopsItself = () => params.timeoutEnabled || params.minDistanceEnabled;
-
   const buildParams = (): MovementParams => ({
     speed: params.speed,
-    ...(params.timeoutEnabled     ? { timeout:     params.timeout }     : {}),
+    timeout: params.timeout,
     ...(params.minDistanceEnabled ? { minDistance: params.minDistance } : {}),
   });
 
-  const handleMoveStart = useCallback((dir: Direction) => {
-    if (activeKeysRef.current.has(dir)) return;
-    activeKeysRef.current.add(dir);
-    setPressedKeys(new Set(activeKeysRef.current));
+  const handleMove = useCallback((dir: Direction) => {
+    if (busyRef.current) return;
     DIRECTION_FN[dir](buildParams());
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);
 
-  const handleMoveStop = useCallback((dir: Direction) => {
-    activeKeysRef.current.delete(dir);
-    setPressedKeys(new Set(activeKeysRef.current));
-    if (!robotStopsItself()) {
-      robotApi.stop();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params]);
-
-  return { handleMoveStart, handleMoveStop, pressedKeys };
+  return { handleMove };
 }

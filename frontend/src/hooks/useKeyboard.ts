@@ -9,25 +9,19 @@ const KEY_MAP: Record<string, Direction> = {
 };
 
 interface Options {
-  onStart: (dir: Direction) => void;
-  onStop: (dir: Direction) => void;
+  onMove: (dir: Direction) => void;
+  onEmergencyStop: () => void;
 }
 
-export function useKeyboard({ onStart, onStop }: Options) {
+export function useKeyboard({ onMove, onEmergencyStop }: Options) {
   useEffect(() => {
     const handleDown = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      if (e.key === ' ') { e.preventDefault(); onEmergencyStop(); return; }
       const dir = KEY_MAP[e.key.toLowerCase()];
-      if (dir) onStart(dir);
-    };
-    const handleUp = (e: KeyboardEvent) => {
-      const dir = KEY_MAP[e.key.toLowerCase()];
-      if (dir) onStop(dir);
+      if (dir) onMove(dir);
     };
     window.addEventListener('keydown', handleDown);
-    window.addEventListener('keyup', handleUp);
-    return () => {
-      window.removeEventListener('keydown', handleDown);
-      window.removeEventListener('keyup', handleUp);
-    };
-  }, [onStart, onStop]);
+    return () => window.removeEventListener('keydown', handleDown);
+  }, [onMove, onEmergencyStop]);
 }
