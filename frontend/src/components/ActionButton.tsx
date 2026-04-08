@@ -1,4 +1,5 @@
 import cn from 'classnames';
+import { useWsConnection } from '../hooks/useWsConnection';
 
 export const ButtonSize = {
   Small: 'small',
@@ -49,14 +50,16 @@ export function ActionButton({
   color = ButtonColor.Gray,
   isActive = false,
 }: ActionButtonProps) {
+  const isConnected = useWsConnection();
+
   return (
     <button
-      disabled={disabled}
+      disabled={!isConnected || disabled}
       className={cn(
         BASE,
         SIZE_CLASSES[size],
         isActive ? ACTIVE_CLASSES[color] : IDLE_CLASSES[color],
-        { [DISABLED]: disabled },
+        { [DISABLED]: !isConnected || disabled },
       )}
       onClick={onClick}
     >
