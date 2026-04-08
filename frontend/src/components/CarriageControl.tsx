@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useCarriage } from '../hooks/useCarriage';
-import { ActionButton } from './ActionButton';
+import { ActionButton, ButtonSize } from './ActionButton';
 
 export function CarriageControl() {
   const [mm, setMm] = useState(10);
@@ -24,8 +24,8 @@ export function CarriageControl() {
         <span className="text-white font-mono text-sm w-12 text-right">{mm}</span>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <ActionButton label="Вверх ↑" onClick={up.mutate} className="py-2 text-base" />
-        <ActionButton label="Вниз ↓" onClick={down.mutate} className="py-2 text-base" />
+        <ActionButton label="Вверх ↑" onClick={up.mutate} size={ButtonSize.Small} />
+        <ActionButton label="Вниз ↓" onClick={down.mutate} size={ButtonSize.Small} />
       </div>
     </div>
   );

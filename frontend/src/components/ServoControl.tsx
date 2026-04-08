@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useServo } from '../hooks/useServo';
-import { ActionButton } from './ActionButton';
+import { ActionButton, ButtonSize } from './ActionButton';
 
 export function ServoControl() {
   const [angle, setAngle] = useState(90);
@@ -25,9 +25,9 @@ export function ServoControl() {
           <span className="text-white font-mono text-sm w-12 text-right">{angle}°</span>
         </div>
         <div className="flex gap-2">
-          <ActionButton label="←" onClick={() => servo.moveBy(-30)} className="py-2 px-3 text-base" />
-          <ActionButton label="Установить" onClick={() => servo.mutate(angle)} className="flex-1 py-2 text-base" />
-          <ActionButton label="→" onClick={() => servo.moveBy(+30)} className="py-2 px-3 text-base" />
+          <ActionButton label="←" onClick={() => servo.moveBy(-30)} size={ButtonSize.Small} />
+          <ActionButton label="Установить" onClick={() => servo.mutate(angle)} size={ButtonSize.Full} />
+          <ActionButton label="→" onClick={() => servo.moveBy(+30)} size={ButtonSize.Small} />
         </div>
       </div>
     </div>

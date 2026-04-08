@@ -1,38 +1,63 @@
-import { useRobotBusy } from '../context/RobotStateContext';
+import cn from 'classnames';
 
-const BASE = 'font-bold shadow-lg select-none transition-all rounded-xl';
-const IDLE = 'bg-gray-700 hover:bg-gray-600 text-gray-200';
-const ACTIVE = 'bg-blue-500 text-white scale-95';
-const ACTIVE_RED = 'bg-red-500 text-white scale-95';
-const DISABLED = 'bg-gray-700 text-gray-500 opacity-40 cursor-not-allowed';
+export const ButtonSize = {
+  Small: 'small',
+  Large: 'large',
+  Full: 'full',
+} as const;
+export type ButtonSize = (typeof ButtonSize)[keyof typeof ButtonSize];
+
+export const ButtonColor = {
+  Gray: 'gray',
+  Red: 'red',
+} as const;
+export type ButtonColor = (typeof ButtonColor)[keyof typeof ButtonColor];
 
 interface ActionButtonProps {
-  label: React.ReactNode;
+  label: string;
   onClick: () => void;
+  size?: ButtonSize;
+  disabled?: boolean;
+  color?: ButtonColor;
   isActive?: boolean;
-  /** Invert busy-disable: button is disabled when robot is NOT busy (e.g. Stop button). */
-  invertBusy?: boolean;
-  /** Use red active color instead of blue (e.g. Stop button). */
-  danger?: boolean;
-  className?: string;
 }
 
-export function ActionButton({ label, onClick, isActive, invertBusy, danger, className = 'w-16 h-16 text-xl' }: ActionButtonProps) {
-  const busy = useRobotBusy();
-  const disabled = invertBusy ? !busy : busy;
+const SIZE_CLASSES: Record<ButtonSize, string> = {
+  [ButtonSize.Small]: 'py-2 px-3 text-base',
+  [ButtonSize.Large]: 'w-16 h-16 text-xl',
+  [ButtonSize.Full]: 'w-full py-2 text-base',
+};
 
+const IDLE_CLASSES: Record<ButtonColor, string> = {
+  [ButtonColor.Gray]: 'bg-gray-700 hover:bg-gray-600 text-gray-200',
+  [ButtonColor.Red]: 'bg-red-700 hover:bg-red-600 text-white',
+};
+
+const ACTIVE_CLASSES: Record<ButtonColor, string> = {
+  [ButtonColor.Gray]: 'bg-blue-500 hover:bg-blue-400 text-white scale-95',
+  [ButtonColor.Red]: 'bg-red-500 hover:bg-red-400 text-white scale-95',
+};
+
+const BASE = 'font-bold shadow-lg select-none transition-all rounded-xl';
+const DISABLED = 'opacity-40 pointer-events-none';
+
+export function ActionButton({
+  label,
+  onClick,
+  size = ButtonSize.Large,
+  disabled = false,
+  color = ButtonColor.Gray,
+  isActive = false,
+}: ActionButtonProps) {
   return (
     <button
       disabled={disabled}
-      className={`${BASE} ${className} ${
-        disabled
-          ? DISABLED + (invertBusy && !busy ? ' bg-gray-700' : danger && busy ? ' bg-red-700 opacity-40' : '')
-          : isActive
-            ? danger ? ACTIVE_RED : ACTIVE
-            : danger
-              ? 'bg-red-700 hover:bg-red-600 text-white'
-              : IDLE
-      }`}
+      className={cn(
+        BASE,
+        SIZE_CLASSES[size],
+        isActive ? ACTIVE_CLASSES[color] : IDLE_CLASSES[color],
+        { [DISABLED]: disabled },
+      )}
       onClick={onClick}
     >
       {label}
