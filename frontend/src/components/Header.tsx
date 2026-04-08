@@ -6,7 +6,7 @@ export function Header() {
   return (
     <header className="flex justify-between items-center mb-8 bg-gray-800 p-6 rounded-2xl shadow-xl">
       <div>
-        <h1 className="text-2xl font-bold text-blue-400">Robot Control System</h1>
+        <h1 className="text-2xl font-bold text-blue-400">Робот-погрузчик</h1>
       </div>
       <div className="flex items-center space-x-2">
         <span
