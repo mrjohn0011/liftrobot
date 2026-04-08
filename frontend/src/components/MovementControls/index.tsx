@@ -1,27 +1,54 @@
 import { robotApi } from '../../api/robot';
+import { RobotAction } from '../../api/types';
+import { useMovementParams } from '../../context/MovementParamsContext';
 import { useRobotStateCtx } from '../../context/RobotStateContext';
-import { useMovement } from '../../hooks/useMovement';
+import { useCommand } from '../../hooks/useCommand';
 import { useKeyboard } from '../../hooks/useKeyboard';
 import { MovementParams } from './MovementParams';
 import { DirectionPad } from './DirectionPad';
+import type { Direction } from '../../api/types';
 
-const ACTION_LABELS: Record<string, string> = {
-  forward:       'вперёд',
-  backward:      'назад',
-  right:         'вправо',
-  left:          'влево',
-  carriage_up:   'каретка вверх',
-  carriage_down: 'каретка вниз',
-  servo:         'сервопривод',
+const ACTION_LABELS: Record<RobotAction, string> = {
+  [RobotAction.Idle]: 'ожидает команду',
+  [RobotAction.Forward]: 'едет вперед',
+  [RobotAction.Backward]: 'едет назад',
+  [RobotAction.TurningRight]: 'поворачивает направо',
+  [RobotAction.TurningLeft]: 'поворачивает налево',
+  [RobotAction.CarriageUp]: 'поднимает каретку',
+  [RobotAction.CarriageDown]: 'опускает каретку',
+  [RobotAction.CarriageBackoff]: 'достиг концевика и отводит каретку',
+  [RobotAction.Servo]: 'двигает сервопривод',
 };
 
 export function MovementControls() {
-  const { handleMove } = useMovement();
+  const send = useCommand();
+  const params = useMovementParams();
   const state = useRobotStateCtx();
   const action = state?.action;
-  const busy = action && action !== 'idle';
+  const busy = action && action !== RobotAction.Idle;
 
-  useKeyboard({ onMove: handleMove, onEmergencyStop: robotApi.stop });
+  const buildParams = () => ({
+    speed: params.speed,
+    timeout: params.timeout,
+    ...(params.minDistanceEnabled ? { minDistance: params.minDistance } : {}),
+  });
+
+  const DIRECTION_HANDLERS: Record<Direction, () => void> = {
+    w: () => send(() => robotApi.forward(buildParams())),
+    s: () => send(() => robotApi.backward(buildParams())),
+    d: () => send(() => robotApi.right(buildParams())),
+    a: () => send(() => robotApi.left(buildParams())),
+  };
+
+  const handleMove = (dir: Direction) => DIRECTION_HANDLERS[dir]();
+
+  useKeyboard({
+    onForward: DIRECTION_HANDLERS.w,
+    onBackward: DIRECTION_HANDLERS.s,
+    onLeft: DIRECTION_HANDLERS.a,
+    onRight: DIRECTION_HANDLERS.d,
+    onStop: robotApi.stop,
+  });
 
   return (
     <div className="bg-gray-800 p-6 rounded-2xl shadow-lg">
@@ -29,7 +56,7 @@ export function MovementControls() {
       <MovementParams />
       <DirectionPad onMove={handleMove} />
       <div className={`mt-3 text-center text-sm transition-opacity duration-200 ${busy ? 'text-yellow-400 opacity-100' : 'opacity-0'}`}>
-        {busy ? `Робот выполняет команду: ${ACTION_LABELS[action!] ?? action}` : '　'}
+        {busy ? `Робот ${ACTION_LABELS[action!] ?? action}` : '\u3000'}
       </div>
     </div>
   );

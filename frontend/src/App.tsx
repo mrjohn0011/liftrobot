@@ -4,7 +4,6 @@ import { ServoControl } from './components/ServoControl';
 import { CarriageControl } from './components/CarriageControl';
 import { StatusPanel } from './components/StatusPanel';
 import { CameraFeed } from './components/CameraFeed';
-import { Toast } from './components/Toast';
 import { MovementParamsProvider } from './context/MovementParamsContext';
 import { RobotStateProvider } from './context/RobotStateContext';
 
@@ -30,7 +29,6 @@ export function App() {
             </div>
           </div>
         </div>
-        <Toast />
       </RobotStateProvider>
     </MovementParamsProvider>
   );

@@ -1,22 +1,14 @@
 import { wsSend } from './ws';
+import { RobotCmd } from './types';
 import type { MovementParams } from './types';
- 
+
 export const robotApi = {
-  forward:     (p: MovementParams) => wsSend({ cmd: 'forward' as const,      ...p }),
-  backward:    (p: MovementParams) => wsSend({ cmd: 'backward' as const,     ...p }),
-  right:       (p: MovementParams) => wsSend({ cmd: 'right' as const,        ...p }),
-  left:        (p: MovementParams) => wsSend({ cmd: 'left' as const,         ...p }),
-  stop:        ()                  => wsSend({ cmd: 'stop' as const }),
-  carriageUp:  (mm: number)        => {
-    const payload = { cmd: 'carriage_up' as const, mm };
-    return wsSend(payload); 
-  },
-  carriageDown:(mm: number)        => {
-    const payload = { cmd: 'carriage_down' as const, mm };
-    return wsSend(payload);
-  },
-  servo:       (angle: number)     => {
-    const payload = { cmd: 'servo' as const, angle };
-    return wsSend(payload);
-  },
+  forward:     (p: MovementParams) => wsSend({ cmd: RobotCmd.Forward,      ...p }),
+  backward:    (p: MovementParams) => wsSend({ cmd: RobotCmd.Backward,     ...p }),
+  right:       (p: MovementParams) => wsSend({ cmd: RobotCmd.Right,        ...p }),
+  left:        (p: MovementParams) => wsSend({ cmd: RobotCmd.Left,         ...p }),
+  stop:        ()                  => wsSend({ cmd: RobotCmd.Stop }),
+  carriageUp:  (mm: number)        => wsSend({ cmd: RobotCmd.CarriageUp,   mm }),
+  carriageDown:(mm: number)        => wsSend({ cmd: RobotCmd.CarriageDown, mm }),
+  servo:       (angle: number)     => wsSend({ cmd: RobotCmd.Servo,        angle }),
 };

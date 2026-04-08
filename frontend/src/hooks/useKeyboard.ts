@@ -1,27 +1,34 @@
 import { useEffect } from 'react';
-import type { Direction } from '../api/types';
 
-const KEY_MAP: Record<string, Direction> = {
-  w: 'w', ц: 'w',
-  a: 'a', ф: 'a',
-  s: 's', ы: 's',
-  d: 'd', в: 'd',
-};
-
-interface Options {
-  onMove: (dir: Direction) => void;
-  onEmergencyStop: () => void;
+export interface KeyboardHandlers {
+  onForward?: () => void;
+  onBackward?: () => void;
+  onLeft?: () => void;
+  onRight?: () => void;
+  onStop?: () => void;
+  onCarriageUp?: () => void;
+  onCarriageDown?: () => void;
+  onServoLeft?: () => void;
+  onServoRight?: () => void;
 }
 
-export function useKeyboard({ onMove, onEmergencyStop }: Options) {
+export function useKeyboard(handlers: KeyboardHandlers) {
   useEffect(() => {
     const handleDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
-      if (e.key === ' ') { e.preventDefault(); onEmergencyStop(); return; }
-      const dir = KEY_MAP[e.key.toLowerCase()];
-      if (dir) onMove(dir);
+      switch (e.key.toLowerCase()) {
+        case 'w': case 'ц':    handlers.onForward?.();    break;
+        case 's': case 'ы':    handlers.onBackward?.();   break;
+        case 'a': case 'ф':    handlers.onLeft?.();       break;
+        case 'd': case 'в':    handlers.onRight?.();      break;
+        case ' ':              e.preventDefault(); handlers.onStop?.(); break;
+        case 'arrowup':        e.preventDefault(); handlers.onCarriageUp?.();   break;
+        case 'arrowdown':      e.preventDefault(); handlers.onCarriageDown?.(); break;
+        case 'arrowleft':      e.preventDefault(); handlers.onServoLeft?.();    break;
+        case 'arrowright':     e.preventDefault(); handlers.onServoRight?.();   break;
+      }
     };
     window.addEventListener('keydown', handleDown);
     return () => window.removeEventListener('keydown', handleDown);
-  }, [onMove, onEmergencyStop]);
+  }, [handlers]);
 }

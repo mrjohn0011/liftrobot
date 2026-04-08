@@ -1,16 +1,40 @@
-import { useRef, useState } from 'react';
-import { useServo } from '../hooks/useServo';
+import { useCallback, useState } from 'react';
+import { robotApi } from '../api/robot';
+import { useCommand } from '../hooks/useCommand';
+import { useKeyboard } from '../hooks/useKeyboard';
+import { useRobotStateCtx } from '../context/RobotStateContext';
 import { ActionButton, ButtonSize } from './ActionButton';
+import { useRobotBusy } from '../context/RobotStateContext';
+
+const SERVO_STEP = 30;
 
 export function ServoControl() {
   const [angle, setAngle] = useState(90);
-  const angleRef = useRef(angle);
-  angleRef.current = angle;
-  const servo = useServo(angleRef, setAngle);
+  const send = useCommand();
+  const busy = useRobotBusy();
+  const state = useRobotStateCtx();
+  const currentAngle = state?.servo_angle;
+
+  const sendServo = useCallback((a: number) => send(() => robotApi.servo(a)), [send]);
+
+  const moveBy = useCallback((delta: number) => {
+    setAngle(prev => {
+      const next = Math.min(180, Math.max(0, prev + delta));
+      send(() => robotApi.servo(next));
+      return next;
+    });
+  }, [send]);
+
+  const servoLeft = useCallback(() => moveBy(-SERVO_STEP), [moveBy]);
+  const servoRight = useCallback(() => moveBy(+SERVO_STEP), [moveBy]);
+
+  useKeyboard({ onServoLeft: servoLeft, onServoRight: servoRight });
 
   return (
     <div className="bg-gray-800 p-6 rounded-2xl shadow-lg">
-      <h2 className="text-xl font-semibold text-white mb-4">Сервопривод</h2>
+      <h2 className="text-xl font-semibold text-white mb-4">
+        Сервопривод{currentAngle !== undefined ? `: ${currentAngle}°` : ''}
+      </h2>
       <div className="space-y-4">
         <div className="flex items-center space-x-3">
           <label className="text-gray-300 text-sm w-16 shrink-0">Угол</label>
@@ -25,9 +49,9 @@ export function ServoControl() {
           <span className="text-white font-mono text-sm w-12 text-right">{angle}°</span>
         </div>
         <div className="flex gap-2">
-          <ActionButton label="←" onClick={() => servo.moveBy(-30)} size={ButtonSize.Small} />
-          <ActionButton label="Установить" onClick={() => servo.mutate(angle)} size={ButtonSize.Full} />
-          <ActionButton label="→" onClick={() => servo.moveBy(+30)} size={ButtonSize.Small} />
+          <ActionButton disabled={busy} label="←" onClick={servoLeft} size={ButtonSize.Small} />
+          <ActionButton disabled={busy} label="Установить" onClick={() => sendServo(angle)} size={ButtonSize.Full} />
+          <ActionButton disabled={busy} label="→" onClick={servoRight} size={ButtonSize.Small} />
         </div>
       </div>
     </div>
