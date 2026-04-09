@@ -56,8 +56,8 @@ static void _motorsBegin(int speedA, int speedB, RobotAction action) {
     toggleTracks(true);
     setMotor('A', speedA);
     setMotor('B', speedB);
-    currentAction = action;
     currentSpeed = abs(speedA);
+    setCurrentAction(action);
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -82,7 +82,7 @@ void motorsStop() {
     stopMotors();
     toggleTracks(false);
     _motorsStopCallback = nullptr;
-    currentAction = ACTION_IDLE;
+    setCurrentAction(ACTION_IDLE);
 }
 
 // Call every loop() iteration.

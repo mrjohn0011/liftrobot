@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 
 enum RobotAction {
     ACTION_IDLE,
@@ -15,6 +16,12 @@ enum RobotAction {
 extern RobotAction currentAction;
 extern int currentSpeed;
 extern int currentServoAngle;
+extern std::function<void()> onStateChanged;
 
+inline void setCurrentAction(RobotAction a) {
+    if (currentAction == a) return;
+    currentAction = a;
+    if (onStateChanged) onStateChanged();
+}
 
 const char* actionToString(RobotAction a);

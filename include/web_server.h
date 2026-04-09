@@ -1,6 +1,5 @@
 #pragma once
 #include <ArduinoJson.h>
-#include <TimerMs.h>
 #include <WebSocketsClient.h>
 
 #include "carriage.h"
@@ -11,22 +10,17 @@
 #include "servo_control.h"
 
 static WebSocketsClient wsClient;
-static TimerMs statePushTimer(500, 1, 0);
 static bool wsConnected = false;
 
 static void wsSend(String s) {
     if (wsConnected) wsClient.sendTXT(s);
 }
 
-static void sendAck(bool ok, const char* actionOrError) {
+static void sendError(const char* error) {
     JsonDocument doc;
     doc["type"] = "ack";
-    doc["ok"] = ok;
-    if (ok) {
-        doc["action"] = actionOrError;
-    } else {
-        doc["error"] = actionOrError;
-    }
+    doc["ok"] = false;
+    doc["error"] = error;
     String s;
     serializeJson(doc, s);
     wsSend(s);
@@ -82,80 +76,75 @@ static void dispatchCommand(JsonDocument& doc) {
     int dist = doc["minDistance"] | 0;
     logPrint("[WS] cmd=%s speed=%d timeout=%d minDistance=%d (millis=%lu)", cmd, speed, ms, dist, millis());
 
-    if (strcmp(cmd, "forward") == 0) {
+    if (strcmp(cmd, "get_state") == 0) {
+        pushState();
+
+    } else if (strcmp(cmd, "forward") == 0) {
         if (currentAction != ACTION_IDLE) {
-            sendAck(false, "Robot is busy");
+            sendError("Robot is busy");
             return;
         }
         motorsStartMoveUntil(true, makeStopCondition(true, ms, dist), speed);
-        sendAck(true, "forward");
 
     } else if (strcmp(cmd, "backward") == 0) {
         if (currentAction != ACTION_IDLE) {
-            sendAck(false, "Robot is busy");
+            sendError("Robot is busy");
             return;
         }
         motorsStartMoveUntil(false, makeStopCondition(false, ms, dist), speed);
-        sendAck(true, "backward");
 
     } else if (strcmp(cmd, "right") == 0) {
         if (currentAction != ACTION_IDLE) {
-            sendAck(false, "Robot is busy");
+            sendError("Robot is busy");
             return;
         }
         motorsStartTurnUntil(true, makeStopCondition(true, ms, dist), speed);
-        sendAck(true, "turning_right");
 
     } else if (strcmp(cmd, "left") == 0) {
         if (currentAction != ACTION_IDLE) {
-            sendAck(false, "Robot is busy");
+            sendError("Robot is busy");
             return;
         }
         motorsStartTurnUntil(false, makeStopCondition(true, ms, dist), speed);
-        sendAck(true, "turning_left");
 
     } else if (strcmp(cmd, "stop") == 0) {
         if (currentAction == ACTION_IDLE) {
-            sendAck(false, "Already stopped");
+            sendError("Already stopped");
             return;
         }
         motorsStop();
         carriageStop();
-        sendAck(true, "idle");
 
     } else if (strcmp(cmd, "carriage_up") == 0) {
         if (currentAction != ACTION_IDLE) {
-            sendAck(false, "Robot is busy");
+            sendError("Robot is busy");
             return;
         }
         int mm = doc["mm"].is<int>() ? constrain((int)doc["mm"], 1, 200) : 200;
         carriageStart(mm);
-        sendAck(true, "carriage_up");
 
     } else if (strcmp(cmd, "carriage_down") == 0) {
         if (currentAction != ACTION_IDLE) {
-            sendAck(false, "Robot is busy");
+            sendError("Robot is busy");
             return;
         }
         int mm = doc["mm"].is<int>() ? constrain((int)doc["mm"], 1, 200) : 10;
         carriageStart(-mm);
-        sendAck(true, "carriage_down");
 
     } else if (strcmp(cmd, "servo") == 0) {
         if (currentAction != ACTION_IDLE) {
-            sendAck(false, "Robot is busy");
+            sendError("Robot is busy");
             return;
         }
         if (!doc["angle"].is<int>()) {
-            sendAck(false, "Missing angle");
+            sendError("Missing angle");
             return;
         }
         int angle = constrain((int)doc["angle"], 0, 180);
         servoMoveTo(angle);
-        sendAck(true, "servo");
 
     } else {
-        sendAck(false, "Unknown command");
+        sendError("Unknown command");
     }
 }
 
@@ -185,14 +174,11 @@ static void onWsEvent(WStype_t type, uint8_t* payload, size_t length) {
 }
 
 void webServerInit() {
+    onStateChanged = []() { pushState(); };
     wsClient.beginSSL(SERVER_DOMAIN, 443, "/robot");
     wsClient.onEvent(onWsEvent);
     wsClient.setReconnectInterval(5000);
-    statePushTimer.start();
     logPrint("[WS] Connecting to server...");
 }
 
-void webServerHandle() {
-    wsClient.loop();
-    if (statePushTimer.tick() && wsConnected) pushState();
-}
+void webServerHandle() { wsClient.loop(); }

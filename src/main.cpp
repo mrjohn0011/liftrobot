@@ -20,6 +20,7 @@ Adafruit_PWMServoDriver pwm = Adafruit_PWMServoDriver();
 RobotAction currentAction = ACTION_IDLE;
 int currentSpeed = 60;
 int currentServoAngle = 90;
+std::function<void()> onStateChanged = nullptr;
 
 const char* actionToString(RobotAction a) {
     switch (a) {

@@ -1,6 +1,7 @@
 #pragma once
 #include <Adafruit_PWMServoDriver.h>
 #include <TimerMs.h>
+
 #include <climits>
 #include <functional>
 
@@ -36,7 +37,7 @@ static void _carriageBegin(bool up, int steps) {
     _carriageSetDir(up);
     toggleCarriage(true);
     _stepTimer.restart();
-    currentAction = up ? ACTION_CARRIAGE_UP : ACTION_CARRIAGE_DOWN;
+    setCurrentAction(up ? ACTION_CARRIAGE_UP : ACTION_CARRIAGE_DOWN);
 }
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -66,7 +67,7 @@ void carriageStop() {
     _backoffMode = false;
     _stopCallback = nullptr;
     toggleCarriage(false);
-    currentAction = ACTION_IDLE;
+    setCurrentAction(ACTION_IDLE);
 }
 
 // Call every loop() iteration — drives the stepper non-blocking
@@ -87,7 +88,7 @@ void carriageUpdate() {
             _stepTimer.stop();
             toggleCarriage(false);
             _stopCallback = nullptr;
-            currentAction = ACTION_IDLE;
+            setCurrentAction(ACTION_IDLE);
             logPrint("Carriage move complete");
         }
     } else {
@@ -104,7 +105,7 @@ void carriageUpdate() {
             _stepsLeft = STEPS_PER_MM * 2;
             _backoffMode = true;
             _stopCallback = nullptr;
-            currentAction = ACTION_CARRIAGE_BACKOFF;
+            setCurrentAction(ACTION_CARRIAGE_BACKOFF);
             return;
         }
         // Rising edge

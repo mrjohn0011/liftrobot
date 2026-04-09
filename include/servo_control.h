@@ -30,8 +30,8 @@ void servoMoveTo(int angle) {
     pwm.setPWM(SERVO_CHANNEL, 0, pulse);
 
     currentServoAngle = angle;
-    currentAction = ACTION_SERVO;
     _servoHoldTimer.restart();
+    setCurrentAction(ACTION_SERVO);
     logPrint("[Servo] Moving to %d deg (pulse %d)", angle, pulse);
 }
 
@@ -43,6 +43,6 @@ void servoUpdate() {
     // Cut PWM and restore motor frequency
     pwm.setPin(SERVO_CHANNEL, 0);
     pwm.setPWMFreq(PWM_FREQ_MOTORS);
-    currentAction = ACTION_IDLE;
+    setCurrentAction(ACTION_IDLE);
     logPrint("[Servo] Done");
 }
