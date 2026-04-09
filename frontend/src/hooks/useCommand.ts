@@ -1,9 +1,10 @@
 import { useCallback } from 'react';
 import { useRobotBusy } from '../context/RobotStateContext';
 
-export function useCommand() {
+export function useCommand(customCondition?: boolean) {
   const busy = useRobotBusy();
+  const canRun = customCondition ?? !busy;
   return useCallback((fn: () => void) => {
-    if (!busy) fn();
-  }, [busy]);
+    if (canRun) fn();
+  }, [canRun]);
 }

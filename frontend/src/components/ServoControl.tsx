@@ -20,7 +20,7 @@ export function ServoControl() {
   const moveBy = useCallback((delta: number) => {
     setAngle(prev => {
       const next = Math.min(180, Math.max(0, prev + delta));
-      send(() => robotApi.servo(next));
+      if (next !== prev) send(() => robotApi.servo(next));
       return next;
     });
   }, [send]);

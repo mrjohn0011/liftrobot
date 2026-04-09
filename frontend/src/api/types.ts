@@ -39,4 +39,4 @@ export interface RobotState {
   distance_left_mm: number;
 }
 
-export type Direction = 'w' | 'a' | 's' | 'd';
+export type Direction = 'w' | 'a' | 's' | 'd' | 'space';

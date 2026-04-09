@@ -26,6 +26,7 @@ export function MovementControls() {
   const state = useRobotStateCtx();
   const action = state?.action;
   const busy = action && action !== RobotAction.Idle;
+  const stop = useCommand(busy);
 
   const p = {
     speed: params.speed,
@@ -38,6 +39,7 @@ export function MovementControls() {
     s: () => send(() => robotApi.backward(p)),
     d: () => send(() => robotApi.right(p)),
     a: () => send(() => robotApi.left(p)),
+    space: () => stop(() => robotApi.stop())
   };
 
   const handleMove = (dir: Direction) => DIRECTION_HANDLERS[dir]();
@@ -47,7 +49,7 @@ export function MovementControls() {
     onBackward: DIRECTION_HANDLERS.s,
     onLeft: DIRECTION_HANDLERS.a,
     onRight: DIRECTION_HANDLERS.d,
-    onStop: robotApi.stop,
+    onStop: DIRECTION_HANDLERS.space,
   });
 
   return (
