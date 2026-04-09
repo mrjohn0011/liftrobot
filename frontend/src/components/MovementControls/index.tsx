@@ -27,17 +27,17 @@ export function MovementControls() {
   const action = state?.action;
   const busy = action && action !== RobotAction.Idle;
 
-  const buildParams = () => ({
+  const p = {
     speed: params.speed,
     timeout: params.timeout,
-    ...(params.minDistanceEnabled ? { minDistance: params.minDistance } : {}),
-  });
+    ...(params.minDistanceEnabled ? { minDistance: params.minDistance } : {})
+  }
 
   const DIRECTION_HANDLERS: Record<Direction, () => void> = {
-    w: () => send(() => robotApi.forward(buildParams())),
-    s: () => send(() => robotApi.backward(buildParams())),
-    d: () => send(() => robotApi.right(buildParams())),
-    a: () => send(() => robotApi.left(buildParams())),
+    w: () => send(() => robotApi.forward(p)),
+    s: () => send(() => robotApi.backward(p)),
+    d: () => send(() => robotApi.right(p)),
+    a: () => send(() => robotApi.left(p)),
   };
 
   const handleMove = (dir: Direction) => DIRECTION_HANDLERS[dir]();

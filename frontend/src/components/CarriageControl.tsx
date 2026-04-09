@@ -1,14 +1,16 @@
 import { useCallback, useState } from 'react';
 import { robotApi } from '../api/robot';
+import { RobotAction } from '../api/types';
 import { useCommand } from '../hooks/useCommand';
 import { useKeyboard } from '../hooks/useKeyboard';
 import { ActionButton, ButtonSize } from './ActionButton';
-import { useRobotBusy } from '../context/RobotStateContext';
+import { useRobotBusy, useRobotStateCtx } from '../context/RobotStateContext';
 
 export function CarriageControl() {
   const [mm, setMm] = useState(10);
   const busy = useRobotBusy();
   const send = useCommand();
+  const action = useRobotStateCtx()?.action;
 
   const carriageUp = useCallback(() => send(() => robotApi.carriageUp(mm)), [send, mm]);
   const carriageDown = useCallback(() => send(() => robotApi.carriageDown(mm)), [send, mm]);
@@ -31,8 +33,8 @@ export function CarriageControl() {
         <span className="text-white font-mono text-sm w-12 text-right">{mm}</span>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <ActionButton disabled={busy} label="Вверх ↑" onClick={carriageUp} size={ButtonSize.Small} />
-        <ActionButton disabled={busy} label="Вниз ↓" onClick={carriageDown} size={ButtonSize.Small} />
+        <ActionButton disabled={busy} label="Вверх ↑" onClick={carriageUp} size={ButtonSize.Small} isActive={action === RobotAction.CarriageUp} />
+        <ActionButton disabled={busy} label="Вниз ↓" onClick={carriageDown} size={ButtonSize.Small} isActive={action === RobotAction.CarriageDown} />
       </div>
     </div>
   );
