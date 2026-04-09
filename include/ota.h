@@ -5,6 +5,7 @@
 #include <Preferences.h>
 #include <Update.h>
 
+#include "config_store.h"
 #include "constants.h"
 #include "log.h"
 
@@ -24,7 +25,7 @@ String resolveDownloadUrl(const String &assetUrl) {
     HTTPClient http;
     http.begin(assetUrl);
     http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
-    http.addHeader("Authorization", String("token ") + githubToken);
+    http.addHeader("Authorization", String("token ") + robotConfig.ghToken);
     http.addHeader("Accept", "application/octet-stream");
 
     int httpCode = http.GET();
@@ -177,9 +178,9 @@ void checkForUpdate() {
     logPrint("Checking for firmware update...");
 
     HTTPClient http;
-    http.begin(latestReleaseUrl);
+    http.begin(robotConfig.ghUrl);
     http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-    http.addHeader("Authorization", String("token ") + githubToken);
+    http.addHeader("Authorization", String("token ") + robotConfig.ghToken);
     http.addHeader("Accept", "application/vnd.github+json");
 
     int httpCode = http.GET();

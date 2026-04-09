@@ -3,7 +3,9 @@
 #include <WiFi.h>
 
 #include "Wire.h"
+#include "captive_portal.h"
 #include "carriage.h"
+#include "config_store.h"
 #include "constants.h"
 #include "distance_sensor.h"
 #include "led_status.h"
@@ -21,6 +23,27 @@ RobotAction currentAction = ACTION_IDLE;
 int currentSpeed = 60;
 int currentServoAngle = 90;
 std::function<void()> onStateChanged = nullptr;
+
+void connectWiFiOrPortal() {
+    configLoad(robotConfig);
+    ledSetMode(LED_WIFI_CONNECTING);
+
+    bool wifiOk = false;
+    if (robotConfig.ssid.length() > 0) {
+        logPrint("Connecting to WiFi SSID: %s", robotConfig.ssid.c_str());
+        WiFi.begin(robotConfig.ssid.c_str(), robotConfig.pass.c_str());
+        uint32_t start = millis();
+        while (WiFi.status() != WL_CONNECTED && millis() - start < 10000) delay(50);
+        wifiOk = WiFi.status() == WL_CONNECTED;
+    }
+
+    if (!wifiOk) {
+        logPrint("WiFi failed. Starting config portal...");
+        runCaptivePortal(robotConfig);  // blocks until reboot
+    }
+
+    logPrint("Connected. IP: %s", WiFi.localIP().toString().c_str());
+}
 
 const char* actionToString(RobotAction a) {
     switch (a) {
@@ -54,15 +77,7 @@ void setup() {
     pwm.setPWMFreq(PWM_FREQ_MOTORS);
     ledInit();
 
-    // Blue steady : connecting to WiFi
-    ledSetMode(LED_WIFI_CONNECTING);
-    WiFi.begin(ssid, password);
-    logPrint("Connecting to WiFi...");
-    while (WiFi.status() != WL_CONNECTED) {
-        delay(50);
-    }
-    String ip = WiFi.localIP().toString();
-    logPrint("Connected. IP: %s", ip.c_str());
+    connectWiFiOrPortal();
 
     // Red steady: OTA update check
     ledSetMode(LED_OTA_UPDATING);

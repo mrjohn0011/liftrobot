@@ -3,6 +3,7 @@
 #include <WebSocketsClient.h>
 
 #include "carriage.h"
+#include "config_store.h"
 #include "distance_sensor.h"
 #include "log.h"
 #include "motors.h"
@@ -143,6 +144,18 @@ static void dispatchCommand(JsonDocument& doc) {
         int angle = constrain((int)doc["angle"], 0, 180);
         servoMoveTo(angle);
 
+    } else if (strcmp(cmd, "save_config") == 0) {
+        robotConfig.ssid      = doc["ssid"]       | robotConfig.ssid;
+        robotConfig.pass      = doc["pass"]       | robotConfig.pass;
+        robotConfig.ghToken   = doc["gh_token"]   | robotConfig.ghToken;
+        robotConfig.ghUrl     = doc["gh_url"]     | robotConfig.ghUrl;
+        robotConfig.srvDomain = doc["srv_domain"] | robotConfig.srvDomain;
+        configSave(robotConfig);
+        logPrint("[WS] Config saved. Rebooting...");
+        wsSend(String("{\"type\":\"ack\",\"ok\":true}"));
+        delay(500);
+        ESP.restart();
+
     } else {
         sendError("Unknown command");
     }
@@ -175,7 +188,7 @@ static void onWsEvent(WStype_t type, uint8_t* payload, size_t length) {
 
 void webServerInit() {
     onStateChanged = []() { pushState(); };
-    wsClient.beginSSL(SERVER_DOMAIN, 443, "/robot");
+    wsClient.beginSSL(robotConfig.srvDomain.c_str(), 443, "/robot");
     wsClient.onEvent(onWsEvent);
     wsClient.setReconnectInterval(5000);
     logPrint("[WS] Connecting to server...");

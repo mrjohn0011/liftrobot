@@ -2,17 +2,8 @@
 
 #define LED_PIN 2
 
-// WiFi and OTA
-inline const char *ssid = "John-WIFI-HS";
-inline const char *password = "mrj3271100888";
-
-inline const char *githubToken =
-    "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";
-inline const char *latestReleaseUrl = "https://api.github.com/repos/mrjohn0011/liftrobot/releases/latest";
-
+// Default firmware version (used when NVS has no saved version)
 inline const char *defaultVersion = "1.0.0";
-
-#define SERVER_DOMAIN "server.diplodocus-cobra.ts.net"
 
 // Endstop switch pin
 #define ENDSTOP_PIN 34
