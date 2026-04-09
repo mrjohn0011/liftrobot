@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useOverlay } from '../context/OverlayContext';
 
 export interface KeyboardHandlers {
   onForward?: () => void;
@@ -13,9 +14,12 @@ export interface KeyboardHandlers {
 }
 
 export function useKeyboard(handlers: KeyboardHandlers) {
+  const { overlayVisible } = useOverlay();
+
   useEffect(() => {
     const handleDown = (e: KeyboardEvent) => {
       if (e.repeat) return;
+      if (overlayVisible) return;
       switch (e.key.toLowerCase()) {
         case 'w': case 'ц':    handlers.onForward?.();    break;
         case 's': case 'ы':    handlers.onBackward?.();   break;
@@ -30,5 +34,5 @@ export function useKeyboard(handlers: KeyboardHandlers) {
     };
     window.addEventListener('keydown', handleDown);
     return () => window.removeEventListener('keydown', handleDown);
-  }, [handlers]);
+  }, [handlers, overlayVisible]);
 }

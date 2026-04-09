@@ -20,10 +20,10 @@ export function ServoControl() {
   const moveBy = useCallback((delta: number) => {
     setAngle(prev => {
       const next = Math.min(180, Math.max(0, prev + delta));
-      if (next !== prev) send(() => robotApi.servo(next));
       return next;
     });
-  }, [send]);
+    send(() => robotApi.servo(Math.min(180, Math.max(0, angle + delta))));
+  }, [send, angle]);
 
   const servoLeft = useCallback(() => moveBy(-SERVO_STEP), [moveBy]);
   const servoRight = useCallback(() => moveBy(+SERVO_STEP), [moveBy]);

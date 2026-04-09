@@ -6,9 +6,11 @@ import { StatusPanel } from './components/StatusPanel';
 import { CameraFeed } from './components/CameraFeed';
 import { MovementParamsProvider } from './context/MovementParamsContext';
 import { RobotStateProvider } from './context/RobotStateContext';
+import { OverlayProvider } from './context/OverlayContext';
 
 export function App() {
   return (
+    <OverlayProvider>
     <MovementParamsProvider>
       <RobotStateProvider>
         <div className="min-h-screen bg-gray-900 text-white p-4 md:p-8">
@@ -31,5 +33,6 @@ export function App() {
         </div>
       </RobotStateProvider>
     </MovementParamsProvider>
+    </OverlayProvider>
   );
 }

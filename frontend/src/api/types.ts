@@ -9,6 +9,7 @@ export const RobotCmd = {
   CarriageDown: 'carriage_down',
   Servo:        'servo',
   GetState:     'get_state',
+  SaveConfig:   'save_config',
 } as const;
 export type RobotCmd = typeof RobotCmd[keyof typeof RobotCmd];
 
@@ -41,3 +42,11 @@ export interface RobotState {
 }
 
 export type Direction = 'w' | 'a' | 's' | 'd' | 'space';
+
+export interface RobotConfig {
+  ssid: string;
+  pass: string;
+  gh_token: string;
+  gh_url: string;
+  srv_domain: string;
+}

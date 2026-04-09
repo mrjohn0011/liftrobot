@@ -135,6 +135,10 @@ def apply_command(msg: dict) -> dict | None:
         _schedule_timeout(200)
         return None
 
+    elif cmd == "save_config":
+        print(f"[config] save_config received: ssid={msg.get('ssid')} srv_domain={msg.get('srv_domain')}")
+        return {"type": "ack", "ok": True}
+
     else:
         return {"type": "ack", "ok": False, "error": f"Unknown command: {cmd}"}
 

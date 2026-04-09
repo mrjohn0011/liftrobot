@@ -1,6 +1,6 @@
 import { wsSend } from './ws';
 import { RobotCmd } from './types';
-import type { MovementParams } from './types';
+import type { MovementParams, RobotConfig } from './types';
 
 export const robotApi = {
   forward:     (p: MovementParams) => wsSend({ cmd: RobotCmd.Forward,      ...p }),
@@ -12,4 +12,5 @@ export const robotApi = {
   carriageDown:(mm: number)        => wsSend({ cmd: RobotCmd.CarriageDown, mm }),
   servo:       (angle: number)     => wsSend({ cmd: RobotCmd.Servo,        angle }),
   getState:    ()                  => wsSend({ cmd: RobotCmd.GetState }),
+  saveConfig:  (cfg: RobotConfig)  => wsSend({ cmd: RobotCmd.SaveConfig, ...cfg }),
 };
