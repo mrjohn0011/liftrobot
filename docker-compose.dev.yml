@@ -3,12 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    environment:
-      - GO2RTC_URL=http://go2rtc:1984
     ports:
       - "8000:8000"
-    depends_on:
-      - go2rtc
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
@@ -25,12 +21,4 @@ services:
     depends_on:
       server:
         condition: service_healthy
-    restart: unless-stopped
-
-  go2rtc:
-    image: ghcr.io/alexxit/go2rtc:latest
-    volumes:
-      - ./go2rtc.yaml:/config/go2rtc.yaml:ro
-    ports:
-      - "1984:1984"
     restart: unless-stopped

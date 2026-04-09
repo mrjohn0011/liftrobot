@@ -38,6 +38,8 @@ static RobotConfig camConfig;
 static WebSocketsClient wsClient;
 static bool wsConnected = false;
 static uint32_t lastFrameMs = 0;
+static uint8_t camFailCount = 0;
+#define CAM_FAIL_RESET 5  // reinit after this many consecutive failures
 
 // ── Camera init ───────────────────────────────────────────────────────────────
 static bool cameraInit() {
@@ -171,14 +173,27 @@ static void wsConnect(const String& domain) {
     wsClient.setReconnectInterval(3000);
 }
 
+// ── Camera reinit ─────────────────────────────────────────────────────────────
+static void cameraReinit() {
+    logPrint("[Cam] Reinitializing...");
+    esp_camera_deinit();
+    delay(200);
+    if (cameraInit()) {
+        camFailCount = 0;
+    } else {
+        logPrint("[Cam] Reinit failed, will retry");
+    }
+}
+
 // ── Capture and send one frame ────────────────────────────────────────────────
 static void sendFrame() {
     camera_fb_t* fb = esp_camera_fb_get();
     if (!fb) {
-        logPrint("[Cam] Frame capture failed");
+        logPrint("[Cam] Frame capture failed (%d/%d)", camFailCount + 1, CAM_FAIL_RESET);
+        if (++camFailCount >= CAM_FAIL_RESET) cameraReinit();
         return;
     }
-    // Send raw JPEG bytes as binary WebSocket message
+    camFailCount = 0;
     bool ok = wsClient.sendBIN(fb->buf, fb->len);
     if (!ok) {
         logPrint("[WS] Send failed (len=%d)", fb->len);

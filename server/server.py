@@ -1,11 +1,10 @@
+import asyncio
 import json
 import os
-import httpx
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
-from pydantic import BaseModel
 
 BASE_DIR = Path(__file__).parent
 # In Docker the frontend/dist is copied next to the server/ package dir
@@ -29,6 +28,11 @@ if _dist_assets.exists():
 @app.get("/", response_class=HTMLResponse)
 async def index():
     return FileResponse(str(FRONTEND_DIR / "dist" / "index.html"))
+
+
+@app.get("/cam/view", response_class=HTMLResponse)
+async def cam_view():
+    return FileResponse(str(BASE_DIR / "cam_view.html"))
 
 
 # ── WebSocket broker ──────────────────────────────────────────────────────────
@@ -90,37 +94,88 @@ async def ui_endpoint(ws: WebSocket):
 
 # ── Camera ────────────────────────────────────────────────────────────────────
 
-GO2RTC_URL = os.environ.get("GO2RTC_URL", "http://localhost:1984")
-STREAM_NAME = "esp32_cam"
+# If no frame arrives within this many seconds, camera is declared offline.
+CAM_FRAME_TIMEOUT = 5.0
 
-camera_ip: str | None = None
-camera_name: str = ""
-
-
-class CameraRegistration(BaseModel):
-    ip: str
-    name: str = ""
+cam_ws: WebSocket | None = None
+cam_ip: str | None = None
+cam_stream_clients: set[WebSocket] = set()
 
 
-@app.post("/register-camera/")
-async def register_camera(body: CameraRegistration):
-    global camera_ip, camera_name
-    camera_ip = body.ip
-    camera_name = body.name
-    src = f"http://{body.ip}:81/stream"
+async def _broadcast_cam_status(connected: bool):
+    msg = json.dumps({"type": "cam_status", "connected": connected, "ip": cam_ip})
+    for client in list(cam_stream_clients):
+        try:
+            await client.send_text(msg)
+        except Exception:
+            cam_stream_clients.discard(client)
+
+
+@app.websocket("/cam/ws")
+async def cam_ws_endpoint(ws: WebSocket):
+    """ESP32-CAM connects here and pushes raw JPEG frames as binary messages."""
+    global cam_ws, cam_ip
+    await ws.accept()
+    cam_ws = ws
+    print("Camera connected")
+    cam_alive = True
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.put(
-                f"{GO2RTC_URL}/api/streams",
-                params={"name": STREAM_NAME, "src": src},
-            )
-            resp.raise_for_status()
-    except httpx.HTTPError as e:
-        return {"ok": False, "error": str(e)}
-    print(f"Camera registered: ip={camera_ip}, name={camera_name!r}")
-    return {"ok": True}
+        while True:
+            try:
+                msg = await asyncio.wait_for(ws.receive(), timeout=CAM_FRAME_TIMEOUT)
+            except asyncio.TimeoutError:
+                if cam_alive:
+                    cam_alive = False
+                    print("Camera frame timeout — declaring offline")
+                    await _broadcast_cam_status(False)
+                continue
+            if msg["type"] == "websocket.disconnect":
+                break
+            frame = msg.get("bytes")
+            if frame is None:
+                # First text message from camera contains its IP
+                text = msg.get("text", "")
+                try:
+                    data = json.loads(text)
+                    if "ip" in data:
+                        cam_ip = data["ip"]
+                        print(f"Camera IP: {cam_ip}")
+                except Exception:
+                    pass
+                await _broadcast_cam_status(True)
+                continue
+            if not cam_alive:
+                cam_alive = True
+                print("Camera frames resumed — declaring online")
+                await _broadcast_cam_status(True)
+            for client in list(cam_stream_clients):
+                try:
+                    await client.send_bytes(frame)
+                except Exception:
+                    cam_stream_clients.discard(client)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        # Only clean up if this connection is still the active one
+        if cam_ws is ws:
+            cam_ws = None
+            cam_ip = None
+            print("Camera disconnected")
+            await _broadcast_cam_status(False)
+        else:
+            print("Camera disconnected (stale connection, ignored)")
 
 
-@app.get("/camera-ip")
-async def get_camera_ip():
-    return {"ip": camera_ip, "name": camera_name}
+@app.websocket("/cam/stream")
+async def cam_stream_endpoint(ws: WebSocket):
+    """Frontend connects here to receive JPEG frames and camera status events."""
+    await ws.accept()
+    cam_stream_clients.add(ws)
+    # Inform new subscriber of current camera state immediately
+    await ws.send_text(json.dumps({"type": "cam_status", "connected": cam_ws is not None, "ip": cam_ip}))
+    try:
+        await asyncio.Future()
+    except (WebSocketDisconnect, asyncio.CancelledError):
+        pass
+    finally:
+        cam_stream_clients.discard(ws)
