@@ -1,6 +1,4 @@
 api:
   listen: :1984
 
-# Streams are registered dynamically via POST /api/streams from the Python server.
-# This file just keeps go2rtc running; no static streams needed.
 streams: {}
