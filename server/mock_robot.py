@@ -5,7 +5,8 @@ Mirrors the real robot behavior (web_server.h / motors.h / carriage.h):
   - Rejects commands with "Robot is busy" when not idle (except stop).
   - Applies optional timeout: reverts to idle after the given ms.
   - Stop command is always accepted and immediately sets idle.
-  - Pushes state every 500 ms, same as the real robot.
+  - Responds to commands with a state push (no periodic pushes).
+  - Supports get_state command.
 
 Usage:
     python mock_robot.py [--host HOST] [--port PORT]
@@ -29,6 +30,7 @@ STATE = {
 
 # Pending asyncio.Task that resets action to idle on timeout.
 _timeout_task: asyncio.Task | None = None
+_ws_ref = None
 
 
 def _is_idle() -> bool:
@@ -43,7 +45,7 @@ def _cancel_timeout():
 
 
 def _schedule_timeout(ms: int):
-    """Schedule an idle reset after *ms* milliseconds."""
+    """Schedule an idle reset after *ms* milliseconds, then push state."""
     global _timeout_task
 
     _cancel_timeout()
@@ -53,13 +55,21 @@ def _schedule_timeout(ms: int):
         STATE["action"] = "idle"
         STATE["speed"] = 0
         print(f"[timeout] action reset to idle after {ms} ms")
+        if _ws_ref is not None:
+            await _ws_ref.send(json.dumps({"type": "state", **STATE}))
 
     _timeout_task = asyncio.create_task(_reset())
 
 
-def apply_command(msg: dict) -> dict:
+def apply_command(msg: dict) -> dict | None:
+    """Apply command and return state dict on success, or error ack dict on failure.
+    Returns None for get_state (caller pushes state directly)."""
     cmd = msg.get("cmd", "")
     ms: int = msg.get("timeout", 0) or 0
+
+    # ── get_state ─────────────────────────────────────────────────────────────
+    if cmd == "get_state":
+        return None  # caller sends state push
 
     # ── stop ──────────────────────────────────────────────────────────────────
     if cmd == "stop":
@@ -68,7 +78,7 @@ def apply_command(msg: dict) -> dict:
         _cancel_timeout()
         STATE["action"] = "idle"
         STATE["speed"] = 0
-        return {"type": "ack", "ok": True, "action": "idle"}
+        return None  # success → state push
 
     # ── all other commands require idle ───────────────────────────────────────
     if not _is_idle():
@@ -79,43 +89,42 @@ def apply_command(msg: dict) -> dict:
         STATE["speed"] = msg.get("speed", 40)
         if ms > 0:
             _schedule_timeout(ms)
-        return {"type": "ack", "ok": True, "action": "forward"}
+        return None
 
     elif cmd == "backward":
         STATE["action"] = "backward"
         STATE["speed"] = msg.get("speed", 40)
         if ms > 0:
             _schedule_timeout(ms)
-        return {"type": "ack", "ok": True, "action": "backward"}
+        return None
 
     elif cmd == "right":
         STATE["action"] = "turning_right"
         STATE["speed"] = msg.get("speed", 40)
         if ms > 0:
             _schedule_timeout(ms)
-        return {"type": "ack", "ok": True, "action": "turning_right"}
+        return None
 
     elif cmd == "left":
         STATE["action"] = "turning_left"
         STATE["speed"] = msg.get("speed", 40)
         if ms > 0:
             _schedule_timeout(ms)
-        return {"type": "ack", "ok": True, "action": "turning_left"}
+        return None
 
     elif cmd == "carriage_up":
         STATE["action"] = "carriage_up"
         mm = min(max(msg.get("mm", 200), 1), 200)
-        # Simulate carriage travel: ~25 steps/mm × 700 µs/step × 2 half-steps
         travel_ms = mm * 25 * 700 * 2 // 1_000
         _schedule_timeout(travel_ms)
-        return {"type": "ack", "ok": True, "action": "carriage_up"}
+        return None
 
     elif cmd == "carriage_down":
         STATE["action"] = "carriage_down"
         mm = min(max(msg.get("mm", 10), 1), 200)
         travel_ms = mm * 25 * 700 * 2 // 1_000
         _schedule_timeout(travel_ms)
-        return {"type": "ack", "ok": True, "action": "carriage_down"}
+        return None
 
     elif cmd == "servo":
         angle = msg.get("angle")
@@ -123,28 +132,20 @@ def apply_command(msg: dict) -> dict:
             return {"type": "ack", "ok": False, "error": "Missing angle"}
         STATE["servo_angle"] = max(0, min(180, int(angle)))
         STATE["action"] = "servo"
-        # Servo move is nearly instant; reset to idle on next cycle
         _schedule_timeout(200)
-        return {"type": "ack", "ok": True, "action": "servo"}
+        return None
 
     else:
         return {"type": "ack", "ok": False, "error": f"Unknown command: {cmd}"}
 
 
-async def state_loop(ws):
-    """Push state every 500 ms — same cadence as the real robot."""
-    while True:
-        await asyncio.sleep(0.5)
-        payload = json.dumps({"type": "state", **STATE})
-        await ws.send(payload)
-
-
 async def run(host: str, port: int):
+    global _ws_ref
     url = f"ws://{host}:{port}/robot"
     print(f"Connecting to {url} ...")
     async with websockets.connect(url) as ws:
+        _ws_ref = ws
         print("Mock robot connected.")
-        asyncio.create_task(state_loop(ws))
         async for raw in ws:
             try:
                 msg = json.loads(raw)
@@ -152,9 +153,16 @@ async def run(host: str, port: int):
                 print(f"[warn] invalid JSON: {raw}")
                 continue
             print(f"[cmd]  {msg}")
-            ack = apply_command(msg)
-            print(f"[ack]  {ack}")
-            await ws.send(json.dumps(ack))
+            result = apply_command(msg)
+            if result is None:
+                # Success: push current state
+                payload = json.dumps({"type": "state", **STATE})
+                print(f"[state] {STATE}")
+                await ws.send(payload)
+            else:
+                # Error ack
+                print(f"[error] {result}")
+                await ws.send(json.dumps(result))
 
 
 if __name__ == "__main__":

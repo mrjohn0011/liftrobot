@@ -8,6 +8,7 @@ export const RobotCmd = {
   CarriageUp:   'carriage_up',
   CarriageDown: 'carriage_down',
   Servo:        'servo',
+  GetState:     'get_state',
 } as const;
 export type RobotCmd = typeof RobotCmd[keyof typeof RobotCmd];
 

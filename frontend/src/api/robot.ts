@@ -11,4 +11,5 @@ export const robotApi = {
   carriageUp:  (mm: number)        => wsSend({ cmd: RobotCmd.CarriageUp,   mm }),
   carriageDown:(mm: number)        => wsSend({ cmd: RobotCmd.CarriageDown, mm }),
   servo:       (angle: number)     => wsSend({ cmd: RobotCmd.Servo,        angle }),
+  getState:    ()                  => wsSend({ cmd: RobotCmd.GetState }),
 };
