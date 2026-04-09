@@ -49,9 +49,9 @@ export function ServoControl() {
           <span className="text-white font-mono text-sm w-12 text-right">{angle}°</span>
         </div>
         <div className="flex gap-2">
-          <ActionButton disabled={busy} label="←" onClick={servoLeft} size={ButtonSize.Small} isActive={state?.action === RobotAction.Servo && angle < currentAngle} />
-          <ActionButton disabled={busy} label="Установить" onClick={() => angle !== currentAngle && sendServo(angle)} size={ButtonSize.Full} />
-          <ActionButton disabled={busy} label="→" onClick={servoRight} size={ButtonSize.Small} isActive={state?.action === RobotAction.Servo && angle > currentAngle} />
+          <ActionButton disabled={busy} label="←" onClick={servoLeft} size={ButtonSize.Small} />
+          <ActionButton disabled={busy} label="Установить" onClick={() => angle !== currentAngle && sendServo(angle)} isActive={state?.action === RobotAction.Servo} size={ButtonSize.Full} />
+          <ActionButton disabled={busy} label="→" onClick={servoRight} size={ButtonSize.Small} />
         </div>
       </div>
     </div>
