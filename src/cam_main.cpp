@@ -27,8 +27,8 @@
 #define CAM_PIN_PCLK 22
 
 // ── Timing ────────────────────────────────────────────────────────────────────
-// Target ~12 FPS: 1000ms / 12 ≈ 83ms between frames
-#define FRAME_INTERVAL_MS 83
+// Target ~5 FPS: enough for robot cam, avoids TCP buffer overflow
+#define FRAME_INTERVAL_MS 200
 
 // WiFi connection timeout
 #define WIFI_TIMEOUT_MS 10000
@@ -64,9 +64,9 @@ static bool cameraInit() {
     config.pin_reset = CAM_PIN_RESET;
     config.xclk_freq_hz = 20000000;
     config.pixel_format = PIXFORMAT_JPEG;
-    config.frame_size = FRAMESIZE_VGA;  // 640x480
-    config.jpeg_quality = 12;           // 0-63, lower = better quality
-    config.fb_count = 2;                // double buffering
+    config.frame_size   = (camConfig.frameSize == 0) ? FRAMESIZE_QVGA : FRAMESIZE_VGA;
+    config.jpeg_quality = camConfig.jpegQuality;
+    config.fb_count     = camConfig.fbCount;
     config.grab_mode = CAMERA_GRAB_LATEST;
 
     esp_err_t err = esp_camera_init(&config);
@@ -195,10 +195,10 @@ static void sendFrame() {
     }
     camFailCount = 0;
     bool ok = wsClient.sendBIN(fb->buf, fb->len);
-    if (!ok) {
-        logPrint("[WS] Send failed (len=%d)", fb->len);
-    }
     esp_camera_fb_return(fb);
+    if (!ok) {
+        logPrint("[WS] Send failed (len=%d), dropping frame", fb->len);
+    }
 }
 
 // ── Arduino entry points ──────────────────────────────────────────────────────

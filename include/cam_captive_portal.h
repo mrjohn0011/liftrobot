@@ -21,12 +21,15 @@ static const char CAM_SETTINGS_HTML[] PROGMEM = R"rawhtml(
     body { font-family: sans-serif; max-width: 480px; margin: 40px auto; padding: 0 16px; }
     h1 { font-size: 1.4rem; }
     label { display: block; margin-top: 14px; font-weight: bold; font-size: .9rem; }
-    input { width: 100%; box-sizing: border-box; padding: 8px; margin-top: 4px;
-            border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; }
+    input, select { width: 100%; box-sizing: border-box; padding: 8px; margin-top: 4px;
+            border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; background: #fff; }
+    .hint { font-size: .78rem; color: #666; margin-top: 3px; }
     button { margin-top: 20px; width: 100%; padding: 12px;
              background: #2a7ae2; color: #fff; border: none;
              border-radius: 4px; font-size: 1rem; cursor: pointer; }
     .ip { margin-top: 10px; font-size: .85rem; color: #444; }
+    fieldset { border: 1px solid #ddd; border-radius: 6px; margin-top: 20px; padding: 12px 16px; }
+    legend { font-weight: bold; font-size: .9rem; padding: 0 6px; }
   </style>
 </head>
 <body>
@@ -41,6 +44,28 @@ static const char CAM_SETTINGS_HTML[] PROGMEM = R"rawhtml(
 
     <label>Server URL</label>
     <input name="srv_domain" value="%SRV_DOMAIN%" required placeholder="example.ts.net">
+
+    <fieldset>
+      <legend>Camera</legend>
+
+      <label>Resolution</label>
+      <select name="frame_size">
+        <option value="0" %SEL_QVGA%>320&times;240 (QVGA) — меньше нагрузка, выше FPS</option>
+        <option value="1" %SEL_VGA%>640&times;480 (VGA) — по умолчанию</option>
+      </select>
+
+      <label>Frame buffers</label>
+      <select name="fb_count">
+        <option value="1" %SEL_FB1%>1 — меньше RAM, чуть выше задержка</option>
+        <option value="2" %SEL_FB2%>2 — двойная буферизация, по умолчанию</option>
+      </select>
+      <p class="hint">2 буфера снижают задержку захвата, но занимают вдвое больше памяти.</p>
+
+      <label>JPEG quality (0–63, меньше = лучше)</label>
+      <input name="jpeg_quality" type="number" min="0" max="63" value="%JPEG_QUALITY%"
+             placeholder="по умолчанию: 12">
+      <p class="hint">Рекомендуется 10–20. Значение 0 — максимальное качество, 63 — минимальное.</p>
+    </fieldset>
 
     <button type="submit">Save &amp; Reboot</button>
   </form>
@@ -57,6 +82,11 @@ static String _camBuildPage(const RobotConfig& cfg, bool apMode) {
     page.replace("%SSID%", cfg.ssid);
     page.replace("%PASS%", cfg.pass);
     page.replace("%SRV_DOMAIN%", cfg.srvDomain);
+    page.replace("%SEL_QVGA%", cfg.frameSize == 0 ? "selected" : "");
+    page.replace("%SEL_VGA%",  cfg.frameSize == 1 ? "selected" : "");
+    page.replace("%SEL_FB1%",  cfg.fbCount == 1   ? "selected" : "");
+    page.replace("%SEL_FB2%",  cfg.fbCount == 2   ? "selected" : "");
+    page.replace("%JPEG_QUALITY%", String(cfg.jpegQuality));
     return page;
 }
 
@@ -90,11 +120,14 @@ static void _camRegisterRoutes(RobotConfig& cfg, bool apMode) {
     });
 
     _camServer.on("/save", HTTP_POST, [&cfg]() {
-        cfg.ssid      = _camUrlDecode(_camServer.arg("ssid"));
-        cfg.pass      = _camUrlDecode(_camServer.arg("pass"));
-        cfg.srvDomain = _camUrlDecode(_camServer.arg("srv_domain"));
-        cfg.ghToken   = "";
-        cfg.ghUrl     = "";
+        cfg.ssid        = _camUrlDecode(_camServer.arg("ssid"));
+        cfg.pass        = _camUrlDecode(_camServer.arg("pass"));
+        cfg.srvDomain   = _camUrlDecode(_camServer.arg("srv_domain"));
+        cfg.ghToken     = "";
+        cfg.ghUrl       = "";
+        cfg.frameSize   = (uint8_t)_camServer.arg("frame_size").toInt();
+        cfg.fbCount     = (uint8_t)constrain(_camServer.arg("fb_count").toInt(), 1, 2);
+        cfg.jpegQuality = (uint8_t)constrain(_camServer.arg("jpeg_quality").toInt(), 0, 63);
 
         configSave(cfg);
         logPrint("[CamSettings] Saved. Rebooting...");
