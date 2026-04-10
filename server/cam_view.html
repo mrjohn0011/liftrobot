@@ -22,17 +22,72 @@
     const ctx = canvas.getContext('2d');
     const status = document.getElementById('status');
 
+    let pendingMarkers = [];
+
+    function drawOverlay(markers) {
+      for (const m of markers) {
+        const c = m.corners;
+
+        ctx.beginPath();
+        ctx.moveTo(c[0][0], c[0][1]);
+        for (let i = 1; i < 4; i++) ctx.lineTo(c[i][0], c[i][1]);
+        ctx.closePath();
+        ctx.strokeStyle = '#00ff88';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const cx = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4;
+        const cy = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4;
+
+        const lines = [
+          `ID: ${m.id}`,
+          `${m.distance_mm.toFixed(0)} мм`,
+          `${m.yaw_deg >= 0 ? '+' : ''}${m.yaw_deg.toFixed(1)}°`,
+        ];
+
+        const fontSize = 13;
+        ctx.font = `bold ${fontSize}px monospace`;
+        ctx.textAlign = 'center';
+
+        const lineH = fontSize + 3;
+        const pad = 5;
+        const boxW = Math.max(...lines.map(l => ctx.measureText(l).width)) + pad * 2;
+        const boxH = lines.length * lineH + pad * 2;
+
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(cx - boxW / 2, cy - boxH / 2, boxW, boxH);
+
+        ctx.fillStyle = '#00ff88';
+        lines.forEach((line, i) => {
+          ctx.fillText(line, cx, cy - boxH / 2 + pad + fontSize + i * lineH);
+        });
+
+        ctx.fillStyle = '#ffff00';
+        for (const [px, py] of c) {
+          ctx.beginPath();
+          ctx.arc(px, py, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
     function connect() {
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       const ws = new WebSocket(`${proto}://${location.host}/cam/stream`);
       ws.binaryType = 'blob';
-      ws.onclose = () => { status.textContent = 'offline'; status.className = ''; setTimeout(connect, 2000); };
+      ws.onclose = () => {
+        status.textContent = 'offline';
+        status.className = '';
+        setTimeout(connect, 2000);
+      };
       ws.onmessage = async (e) => {
         if (typeof e.data === 'string') {
           const msg = JSON.parse(e.data);
           if (msg.type === 'cam_status') {
             status.textContent = msg.connected ? 'online' : 'offline';
             status.className = msg.connected ? 'online' : '';
+          } else if (msg.type === 'aruco_data') {
+            pendingMarkers = msg.markers || [];
           }
           return;
         }
@@ -41,6 +96,7 @@
         canvas.height = bitmap.height;
         ctx.drawImage(bitmap, 0, 0);
         bitmap.close();
+        drawOverlay(pendingMarkers);
       };
     }
     connect();

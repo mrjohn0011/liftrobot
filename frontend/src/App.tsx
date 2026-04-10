@@ -1,14 +1,18 @@
+import { useState } from 'react';
 import { Header } from './components/Header';
 import { MovementControls } from './components/MovementControls';
 import { ServoControl } from './components/ServoControl';
 import { CarriageControl } from './components/CarriageControl';
 import { StatusPanel } from './components/StatusPanel';
-import { CameraFeed } from './components/CameraFeed';
+import { CameraFeed, type ArucoMarker } from './components/CameraFeed';
+import { MarkerStatus } from './components/MarkerStatus';
 import { MovementParamsProvider } from './context/MovementParamsContext';
 import { RobotStateProvider } from './context/RobotStateContext';
 import { OverlayProvider } from './context/OverlayContext';
 
 export function App() {
+  const [markers, setMarkers] = useState<ArucoMarker[]>([]);
+
   return (
     <OverlayProvider>
     <MovementParamsProvider>
@@ -25,8 +29,9 @@ export function App() {
                 </div>
               </div>
               <div className="lg:col-span-1 flex flex-col gap-6 order-1 lg:order-2">
-                <CameraFeed />
+                <CameraFeed onMarkers={setMarkers} />
                 <StatusPanel />
+                <MarkerStatus markers={markers} />
               </div>
             </div>
           </div>

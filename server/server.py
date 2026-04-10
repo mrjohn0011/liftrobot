@@ -6,6 +6,9 @@ from fastapi.responses import HTMLResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 
+from .aruco_detector import detect as detect_aruco
+
+
 BASE_DIR = Path(__file__).parent
 # In Docker the frontend/dist is copied next to the server/ package dir
 FRONTEND_DIR = Path(os.environ.get("FRONTEND_DIR", str(BASE_DIR.parent / "frontend")))
@@ -148,9 +151,15 @@ async def cam_ws_endpoint(ws: WebSocket):
                 cam_alive = True
                 print("Camera frames resumed — declaring online")
                 await _broadcast_cam_status(True)
+
+            # Run ArUco detection and broadcast results
+            markers = detect_aruco(frame)
+            aruco_msg = json.dumps({"type": "aruco_data", "markers": markers})
+
             for client in list(cam_stream_clients):
                 try:
                     await client.send_bytes(frame)
+                    await client.send_text(aruco_msg)
                 except Exception:
                     cam_stream_clients.discard(client)
     except WebSocketDisconnect:
