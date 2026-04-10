@@ -6,3 +6,4 @@ lib
 __pycache__
 .env
 node_modules
+calib_images
