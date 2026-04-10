@@ -130,11 +130,11 @@ export function CameraFeed({ onMarkers }: Props) {
         </div>
       </div>
 
-      <div className="relative w-full aspect-video bg-black rounded-xl overflow-hidden">
+      <div className="relative bg-black rounded-xl overflow-hidden" style={{ width: 320, height: 240 }}>
         <canvas
           ref={canvasRef}
-          className="w-full h-full object-contain"
-          style={{ display: connected ? 'block' : 'none' }}
+          className="block"
+          style={{ display: connected ? 'block' : 'none', width: 320, height: 240 }}
         />
         {!connected && (
           <div className="absolute inset-0 flex items-center justify-center">

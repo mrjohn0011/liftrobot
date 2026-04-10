@@ -82,6 +82,10 @@ def detect(jpeg_bytes: bytes) -> list[dict]:
         corners, ARUCO_MARKER_LENGTH, CAMERA_MATRIX, DIST_COEFFS
     )
     for i, marker_id in enumerate(ids.flatten()):
+        # only markers 1-9 are allowed
+        if not (1 <= marker_id <= 9):
+            continue
+        
         tvec = tvecs[i][0]
         rvec = rvecs[i][0]
 
