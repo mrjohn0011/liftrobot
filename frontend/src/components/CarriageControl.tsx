@@ -13,7 +13,7 @@ const CarriageControl: React.FC = () => {
   const action = useRobotStateCtx()?.action;
 
   return (
-    <Panel className="flex-col gap-4">
+    <Panel className="flex-col gap-4 flex-1">
       <Heading level={2}>Каретка</Heading>
       <Slider
         min={10}

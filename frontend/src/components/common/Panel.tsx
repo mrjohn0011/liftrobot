@@ -6,7 +6,7 @@ type Props = {
 }
 
 const Panel: React.FC<React.PropsWithChildren<Props>> = ({ children, className, bgClassName = 'bg-gray-800' }) => (
-    <div className={`flex ${bgClassName} py-3 px-6 rounded-lg shadow-xl ${className}`}>
+    <div className={`flex xs:flex-1 ${bgClassName} py-3 px-6 rounded-lg shadow-xl ${className}`}>
         {children}
     </div>
 )

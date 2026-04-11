@@ -21,7 +21,7 @@ const ServoControl: React.FC = () => {
   }, [angle]);
 
   return (
-    <Panel className="flex-col gap-4">
+    <Panel className="flex-col gap-4 flex-1">
       <Heading level={2}>
         Сервопривод: {`${currentAngle}°`}
       </Heading>

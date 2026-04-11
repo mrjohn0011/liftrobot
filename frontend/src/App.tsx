@@ -17,16 +17,16 @@ export function App() {
     <OverlayProvider>
       <MovementParamsProvider>
         <RobotStateProvider>
-          <div className='flex flex-col gap-4 items-center'>
+          <div className='flex flex-col gap-4 p-4 flex-1 xl:max-w-[1280px] mx-auto'>
             <Header />
-            <div className='flex flex-row gap-4'>
+            <div className='flex xl:flex-row flex-col gap-4'>
               <MarkerStatus markers={markers} />
 
-              <div className='flex flex-col gap-4'>
+              <div className='flex flex-col gap-4 flex-1'>
                 <div className='flex flex-row'>
                   <MovementControls />
                 </div>
-                <div className='flex flex-row gap-4'>
+                <div className='flex flex-col xl:flex-row gap-4 flex-1'>
                   <ServoControl />
                   <CarriageControl />
                 </div>

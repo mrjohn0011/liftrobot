@@ -14,7 +14,7 @@ type Props = {
 
 const Slider: React.FC<Props> = ({ prefix, postfixFormat, onSwitch, disabled, min, max, step, value, onChange }) => (
     <div className="flex flex-row gap-2">
-        {prefix && <label className="text-gray-300 text-sm w-20 shrink-0">{prefix}</label>}
+        {prefix && <label className="text-gray-300 text-sm shrink-0">{prefix}</label>}
         <input
             disabled={disabled}
             type="range"
@@ -33,7 +33,7 @@ const Slider: React.FC<Props> = ({ prefix, postfixFormat, onSwitch, disabled, mi
             />
             <div className="w-11 h-6 bg-gray-600 rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-blue-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all" />
         </label>}
-        {postfixFormat && <span className="text-white font-mono text-sm w-20 text-right">{postfixFormat(value)}</span>}
+        {postfixFormat && <span className="text-white font-mono text-sm text-right">{postfixFormat(value)}</span>}
     </div>
 )
 

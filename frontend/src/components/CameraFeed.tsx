@@ -115,7 +115,7 @@ export function CameraFeed({ onMarkers }: Props) {
         </div>
       </Heading>
 
-      <Panel bgClassName="bg-black" className="overflow-hidden w-[320px] h-[240px] relative">
+      <Panel bgClassName="bg-black" className="self-center overflow-hidden w-[320px] h-[240px] relative">
         <canvas
           ref={canvasRef}
           className={cn({
