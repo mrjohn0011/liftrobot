@@ -5,6 +5,8 @@ import Panel from './common/Panel';
 import Heading from './common/Heading';
 import FormInput from './common/FormInput';
 import ActionButton, { ButtonColor, ButtonSize } from './common/ActionButton';
+import IconButton from './common/IconButton';
+import { CloseIcon } from '../icons/CloseIcon';
 import { useOverlay } from '../context/OverlayContext';
 
 const EMPTY: RobotConfig = { ssid: '', pass: '', gh_token: '', gh_url: '', srv_domain: '' };
@@ -32,8 +34,11 @@ const ConfigModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={() => setOverlayVisible(false)}>
-      <Panel className="flex-col pb-6 max-w-md gap-4" onClick={e => e.stopPropagation()}>
-        <Heading level={2}>Настройки</Heading>
+      <Panel className="flex-col pb-6 flex-1 h-full xl:h-auto xl:max-w-md gap-4" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between">
+          <Heading level={2}>Настройки</Heading>
+          <IconButton icon={CloseIcon} onClick={() => setOverlayVisible(false)} title="Закрыть" className="w-5 h-5" />
+        </div>
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           {FORM_FIELDS.map(({ name, label }) => (
             <FormInput
