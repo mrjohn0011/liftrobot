@@ -21,7 +21,6 @@ const CarriageControl: React.FC = () => {
         step={5}
         value={mm}
         onChange={setMm}
-        disabled={busy}
         postfixFormat={v => `${v} мм`}
       />
 

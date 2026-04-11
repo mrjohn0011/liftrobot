@@ -62,7 +62,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({
 
       if (keys.has(event.key.toLowerCase())) {
         event.preventDefault();
-        if (!shouldDisable) {
+        if (!shouldDisable && !event.repeat) {
           onClick();
         }
       }

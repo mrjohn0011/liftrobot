@@ -16,9 +16,11 @@ const ServoControl: React.FC = () => {
   const currentAngle = state?.servo_angle || 0;
 
   const setServo = useCallback((newAngle: number) => {
-    if (newAngle < 0 || newAngle > 180) return;
+    if (newAngle < 0 && currentAngle > 0) newAngle = 0;
+    if (newAngle > 180 && currentAngle < 180) newAngle = 180;
+    if (newAngle <= 0 && currentAngle === 0 || newAngle >= 180 && currentAngle === 180) return;
     robotApi.servo(newAngle);
-  }, [angle]);
+  }, [angle, currentAngle]);
 
   return (
     <Panel className="flex-col gap-4 flex-1">
@@ -31,15 +33,14 @@ const ServoControl: React.FC = () => {
         max={180}
         value={angle}
         onChange={setAngle}
-        disabled={busy}
         prefix='Угол'
         postfixFormat={a => `${a}°`}
       />
 
       <div className="flex flex-row gap-2">
-        <ActionButton disabled={busy} keys={new Set(['arrowleft'])} label="←" onClick={() => setServo(angle - SERVO_STEP)} size={ButtonSize.Small} />
+        <ActionButton disabled={busy} keys={new Set(['arrowleft'])} label="←" onClick={() => setServo(currentAngle - SERVO_STEP)} size={ButtonSize.Small} />
         <ActionButton disabled={busy} label="Установить" onClick={() => setServo(angle)} isActive={state?.action === RobotAction.Servo} size={ButtonSize.Full} />
-        <ActionButton disabled={busy} keys={new Set(['arrowright'])} label="→" onClick={() => setServo(angle + SERVO_STEP)} size={ButtonSize.Small} />
+        <ActionButton disabled={busy} keys={new Set(['arrowright'])} label="→" onClick={() => setServo(currentAngle + SERVO_STEP)} size={ButtonSize.Small} />
       </div>
     </Panel>
   );
