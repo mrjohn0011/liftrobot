@@ -13,24 +13,24 @@ const Marker: React.FC<Props> = ({ marker }) => {
 
     return (
         <Panel className="flex-col text-sm font-mono" bgClassName="bg-gray-700">
-            <div className="flex flex-row">
+            <div className="flex flex-row gap-8">
                 <span className="text-gray-400">ID</span>
                 <span className="text-white font-bold ml-auto">{marker.id}</span>
             </div>
 
-            <div className="flex flex-row">
+            <div className="flex flex-row gap-8">
                 <span className="text-gray-400">L</span>
                 <span className="text-white ml-auto">{marker.distance_mm.toFixed(0)} мм</span>
             </div>
 
-            <div className="flex flex-row">
+            <div className="flex flex-row gap-8">
                 <span className="text-gray-400">dX</span>
                 <span className={centered ? 'text-green-400 ml-auto' : 'text-yellow-400 ml-auto'}>
                     {offsetSign}{marker.offset_x_mm.toFixed(0)} мм
                 </span>
             </div>
 
-            <div className="flex flex-row">
+            <div className="flex flex-row gap-8">
                 <span className="text-gray-400">Угол</span>
                 <span className="text-white ml-auto">{yawSign}{marker.yaw_deg.toFixed(1)}°</span>
             </div>

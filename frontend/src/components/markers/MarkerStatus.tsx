@@ -8,7 +8,7 @@ type Props = {
 }
 
 const MarkerStatus: React.FC<Props> = ({ markers }) => (
-  <Panel className="flex-col gap-2 overflow-y-auto">
+  <Panel className="flex-col gap-2 overflow-y-auto w-60 shrink-0">
     <Heading level={2}>Маркеры</Heading>
     {markers.length === 0 ? (
       <p className="text-gray-500 text-sm">Маркеры не обнаружены</p>
