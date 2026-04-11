@@ -16,7 +16,7 @@ const MarkerStatus: React.FC<Props> = ({ markers }) => {
     <Panel className="flex-col gap-2 overflow-y-auto xl:min-w-60 xl:shrink-0">
       <Heading level={2}>
         <span className="mr-auto">Маркеры</span>
-        <div className="flex flex-row gap-2 items-center cursor-pointer" onClick={() => setCollapsed(c => !c)}>
+        <div className="flex flex-row gap-2 items-center xl:pointer-events-none" onClick={() => setCollapsed(c => !c)}>
           <span className="text-gray-400 text-sm">{markers.length}</span>
           <span className="w-5 h-5 xl:hidden">
             <ChevronIcon collapsed={collapsed} />
