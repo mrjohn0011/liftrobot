@@ -14,6 +14,22 @@ export interface ArucoMarker {
   corners: [number, number][];
 }
 
+function mergeMarkers(
+  incoming: ArucoMarker[],
+  seenAt: Map<number, number>,
+  current: ArucoMarker[]
+): ArucoMarker[] {
+  const now = Date.now();
+  const byId = new Map(incoming.map(m => [m.id, m]));
+  incoming.forEach(m => seenAt.set(m.id, now));
+  for (const [id, ts] of seenAt) {
+    if (now - ts > 500) seenAt.delete(id);
+  }
+  return [...seenAt.keys()]
+    .map(id => byId.get(id) ?? current.find(m => m.id === id)!)
+    .filter(Boolean);
+}
+
 function drawMarkerOverlay(ctx: CanvasRenderingContext2D, markers: ArucoMarker[]) {
   for (const m of markers) {
     const c = m.corners;
@@ -65,21 +81,11 @@ export function CameraFeed({ onMarkers }: Props) {
           setConnected(msg.connected);
           setCamIp(msg.ip ?? null);
         } else if (msg.type === 'aruco_data') {
-          const incoming: ArucoMarker[] = msg.markers ?? [];
-          // Merge with existing: update known markers, keep unseen ones for up to 500ms
-          const now = Date.now();
-          const incomingById = new Map(incoming.map(m => [m.id, m]));
-          // Update timestamps for seen markers
-          incoming.forEach(m => markerSeenAtRef.current.set(m.id, now));
-          // Drop markers not seen for >500ms
-          for (const [id, ts] of markerSeenAtRef.current) {
-            if (now - ts > 500) markerSeenAtRef.current.delete(id);
-          }
-          // Build deduplicated list: incoming data for active IDs
-          const active = [...markerSeenAtRef.current.keys()];
-          markersRef.current = active
-            .map(id => incomingById.get(id) ?? markersRef.current.find(m => m.id === id)!)
-            .filter(Boolean);
+          markersRef.current = mergeMarkers(
+            msg.markers ?? [],
+            markerSeenAtRef.current,
+            markersRef.current
+          );
           onMarkers?.(markersRef.current);
         }
         return;
