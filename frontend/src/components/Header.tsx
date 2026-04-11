@@ -1,4 +1,4 @@
-import { useRobot } from '../hooks/useRobot';
+import { useRobotOnline } from '../context/RobotStateContext';
 import { useOverlay } from '../context/OverlayContext';
 import { ConfigModal } from './ConfigModal';
 import Panel from './common/Panel';
@@ -8,7 +8,7 @@ import { SettingsIcon } from '../icons/SettingsIcon';
 import Heading from './common/Heading';
 
 const Header: React.FC = () => {
-  const { online: connected } = useRobot();
+  const connected = useRobotOnline();
   const { overlayVisible: showConfig, setOverlayVisible: setShowConfig } = useOverlay();
 
   return (

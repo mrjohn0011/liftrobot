@@ -1,5 +1,5 @@
 import cn from 'classnames';
-import { useRobot } from '../../hooks/useRobot';
+import { useRobotOnline } from '../../context/RobotStateContext';
 import { useEffect } from 'react';
 
 export const ButtonSize = {
@@ -53,7 +53,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({
   color = ButtonColor.Gray,
   isActive = false,
 }) => {
-  const { online: isConnected } = useRobot();
+  const isConnected = useRobotOnline();
   const shouldDisable = disabled || !isConnected;
 
   useEffect(() => {

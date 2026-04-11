@@ -7,7 +7,7 @@ import StatusPanel from './components/StatusPanel';
 import { CameraFeed, type ArucoMarker } from './components/CameraFeed';
 import MarkerStatus from './components/markers/MarkerStatus';
 import { MovementParamsProvider } from './context/MovementParamsContext';
-import { RobotStateProvider } from './context/RobotStateContext';
+import { RobotContextProvider } from './context/RobotStateContext';
 import { OverlayProvider } from './context/OverlayContext';
 
 export function App() {
@@ -16,7 +16,7 @@ export function App() {
   return (
     <OverlayProvider>
       <MovementParamsProvider>
-        <RobotStateProvider>
+        <RobotContextProvider>
           <div className='flex flex-col gap-4 p-4 flex-1 xl:max-w-[1280px] mx-auto'>
             <Header />
             <div className='flex xl:flex-row flex-col gap-4'>
@@ -38,7 +38,7 @@ export function App() {
               </div>
             </div>
           </div>
-        </RobotStateProvider>
+        </RobotContextProvider>
       </MovementParamsProvider>
     </OverlayProvider>
   );

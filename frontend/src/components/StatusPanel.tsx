@@ -1,4 +1,4 @@
-import { useRobot } from '../hooks/useRobot';
+import { useRobotOnline, useRobotStateCtx } from '../context/RobotStateContext';
 import { robotApi } from '../api/robot';
 import Panel from './common/Panel';
 import Heading from './common/Heading';
@@ -6,7 +6,8 @@ import { RefreshIcon } from '../icons/RefreshIcon';
 import IconButton from './common/IconButton';
 
 const StatusPanel: React.FC = () => {
-  const { state, online: isConnected } = useRobot();
+  const isConnected = useRobotOnline();
+  const state = useRobotStateCtx();
 
   return (
     <Panel className="flex-col gap-4 pb-6 flex-1">
