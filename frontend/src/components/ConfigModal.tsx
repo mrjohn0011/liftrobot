@@ -34,7 +34,7 @@ const ConfigModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={() => setOverlayVisible(false)}>
-      <Panel className="flex-col pb-6 flex-1 h-full xl:h-auto xl:max-w-md gap-4" onClick={e => e.stopPropagation()}>
+      <Panel className="flex-col pb-6 flex-1 h-full xl:h-auto overflow-y-auto xl:max-w-md gap-4" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <Heading level={2}>Настройки</Heading>
           <IconButton icon={CloseIcon} onClick={() => setOverlayVisible(false)} title="Закрыть" className="w-5 h-5" />
