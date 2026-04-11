@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import { useRobotState } from '../hooks/useRobotState';
+import { useRobot } from '../hooks/useRobot';
 import type { RobotState } from '../api/types';
 
 interface RobotStateContextValue {
@@ -10,7 +10,7 @@ interface RobotStateContextValue {
 const RobotStateContext = createContext<RobotStateContextValue | null>(null);
 
 export function RobotStateProvider({ children }: { children: ReactNode }) {
-  const state = useRobotState();
+  const { state } = useRobot();
   const busy = state !== null && state.action !== 'idle';
 
   return (

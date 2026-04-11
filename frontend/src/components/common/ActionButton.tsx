@@ -1,5 +1,5 @@
 import cn from 'classnames';
-import { useWsConnection } from '../../hooks/useWsConnection';
+import { useRobot } from '../../hooks/useRobot';
 import { useEffect } from 'react';
 
 export const ButtonSize = {
@@ -53,7 +53,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({
   color = ButtonColor.Gray,
   isActive = false,
 }) => {
-  const isConnected = useWsConnection();
+  const { online: isConnected } = useRobot();
   const shouldDisable = disabled || !isConnected;
 
   useEffect(() => {
