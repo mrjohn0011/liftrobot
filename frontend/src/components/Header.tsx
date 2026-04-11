@@ -1,6 +1,6 @@
 import { useRobotOnline } from '../context/RobotStateContext';
 import { useOverlay } from '../context/OverlayContext';
-import { ConfigModal } from './ConfigModal';
+import ConfigModal from './ConfigModal';
 import Panel from './common/Panel';
 import StatusButton from './common/StatusButton';
 import IconButton from './common/IconButton';
@@ -26,7 +26,7 @@ const Header: React.FC = () => {
           />
         </div>
       </Panel>
-      {showConfig && <ConfigModal onClose={() => setShowConfig(false)} />}
+      {showConfig && <ConfigModal />}
     </>
   );
 }

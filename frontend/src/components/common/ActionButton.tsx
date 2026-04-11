@@ -13,13 +13,15 @@ export type ButtonSize = (typeof ButtonSize)[keyof typeof ButtonSize];
 export const ButtonColor = {
   Gray: 'gray',
   Red: 'red',
+  Blue: 'blue',
 } as const;
 export type ButtonColor = (typeof ButtonColor)[keyof typeof ButtonColor];
 
 interface ActionButtonProps {
   label: string;
+  type?: 'button' | 'submit' | 'reset';
   keys?: Set<string>;
-  onClick: () => void;
+  onClick?: () => void;
   size?: ButtonSize;
   disabled?: boolean;
   color?: ButtonColor;
@@ -35,11 +37,13 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
 const IDLE_CLASSES: Record<ButtonColor, string> = {
   [ButtonColor.Gray]: 'bg-gray-700 hover:bg-gray-600 text-gray-200',
   [ButtonColor.Red]: 'bg-red-700 hover:bg-red-600 text-white',
+  [ButtonColor.Blue]: 'bg-blue-700 hover:bg-blue-600 text-white',
 };
 
 const ACTIVE_CLASSES: Record<ButtonColor, string> = {
   [ButtonColor.Gray]: 'bg-blue-500 hover:bg-blue-400 text-white scale-95',
   [ButtonColor.Red]: 'bg-red-500 hover:bg-red-400 text-white scale-95',
+  [ButtonColor.Blue]: 'bg-blue-500 hover:bg-blue-400 text-white scale-95',
 };
 
 const BASE = 'font-bold shadow-lg select-none transition-all rounded-xl';
@@ -49,6 +53,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({
   label,
   onClick,
   keys,
+  type = 'button',
   size = ButtonSize.Large,
   disabled = false,
   color = ButtonColor.Gray,
@@ -60,7 +65,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (!keys || overlayVisible) return;
+      if (!keys || overlayVisible || !onClick) return;
 
       if (keys.has(event.key.toLowerCase())) {
         event.preventDefault();
@@ -81,6 +86,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({
 
   return (
     <button
+      type={type}
       disabled={shouldDisable}
       className={cn(
         BASE,

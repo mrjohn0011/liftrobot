@@ -1,63 +1,60 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { robotApi } from '../api/robot';
 import type { RobotConfig } from '../api/types';
+import Panel from './common/Panel';
+import Heading from './common/Heading';
+import FormInput from './common/FormInput';
+import ActionButton, { ButtonColor, ButtonSize } from './common/ActionButton';
+import { useOverlay } from '../context/OverlayContext';
 
 const EMPTY: RobotConfig = { ssid: '', pass: '', gh_token: '', gh_url: '', srv_domain: '' };
+const FORM_FIELDS: { name: keyof RobotConfig; label: string }[] = [
+  { name: 'ssid', label: 'WiFi SSID' },
+  { name: 'pass', label: 'WiFi Password' },
+  { name: 'gh_token', label: 'GitHub Token' },
+  { name: 'gh_url', label: 'GitHub Release URL' },
+  { name: 'srv_domain', label: 'Server Domain' }
+];
 
-interface Props {
-  onClose: () => void;
-}
-
-export function ConfigModal({ onClose }: Props) {
+const ConfigModal: React.FC = () => {
   const [cfg, setCfg] = useState<RobotConfig>(EMPTY);
+  const { setOverlayVisible } = useOverlay();
 
-  function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
+  const handleChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
     setCfg(prev => ({ ...prev, [e.target.name]: e.target.value }));
-  }
+  }, []);
 
-  function handleSubmit(e: React.FormEvent) {
+  const handleSubmit = useCallback((e: React.FormEvent) => {
     e.preventDefault();
     robotApi.saveConfig(cfg);
-    onClose();
-  }
+    setOverlayVisible(false);
+  }, [cfg, setOverlayVisible]);
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={onClose}>
-      <div className="bg-gray-800 rounded-2xl p-6 w-full max-w-md shadow-2xl" onClick={e => e.stopPropagation()}>
-        <h2 className="text-lg font-bold text-blue-400 mb-4">Настройки</h2>
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50" onClick={() => setOverlayVisible(false)}>
+      <Panel className="flex-col pb-6 max-w-md gap-4" onClick={e => e.stopPropagation()}>
+        <Heading level={2}>Настройки</Heading>
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-          {[
-            { name: 'ssid', label: 'WiFi SSID', type: 'text' },
-            { name: 'pass', label: 'WiFi Password', type: 'text' },
-            { name: 'gh_token', label: 'GitHub Token', type: 'text' },
-            { name: 'gh_url', label: 'GitHub Release URL', type: 'text' },
-            { name: 'srv_domain', label: 'Server Domain', type: 'text' },
-          ].map(({ name, label, type }) => (
-            <label key={name} className="flex flex-col gap-1 text-sm text-gray-300">
-              {label}
-              <input
-                name={name}
-                type={type}
-                value={cfg[name as keyof RobotConfig]}
-                onChange={handleChange}
-                className="bg-gray-700 rounded-lg px-3 py-2 text-white outline-none focus:ring-2 focus:ring-blue-500"
-                placeholder={label}
-              />
-            </label>
+          {FORM_FIELDS.map(({ name, label }) => (
+            <FormInput
+              key={name}
+              name={name}
+              label={label}
+              value={cfg[name]}
+              onChange={handleChange}
+              placeholder={label}
+            />
           ))}
           <p className="text-xs text-gray-500">Оставьте поля пустыми, чтобы не менять текущие значения. После сохранения робот перезагрузится.</p>
           <div className="flex gap-3 mt-2">
-            <button type="button" onClick={onClose}
-              className="flex-1 py-2 rounded-lg bg-gray-700 text-gray-300 hover:bg-gray-600">
-              Отмена
-            </button>
-            <button type="submit"
-              className="flex-1 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-500 font-medium">
-              Сохранить
-            </button>
+            <ActionButton label="Отмена" onClick={() => setOverlayVisible(false)} color={ButtonColor.Gray} size={ButtonSize.Full} />
+            <ActionButton label="Сохранить" type="submit" color={ButtonColor.Blue} size={ButtonSize.Full} />
           </div>
         </form>
-      </div>
+      </Panel>
     </div>
   );
 }
+
+ConfigModal.displayName = 'ConfigModal';
+export default ConfigModal;
