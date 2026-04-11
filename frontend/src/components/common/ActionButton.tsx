@@ -1,6 +1,7 @@
 import cn from 'classnames';
 import { useRobotOnline } from '../../context/RobotStateContext';
 import { useEffect } from 'react';
+import { useOverlay } from '../../context/OverlayContext';
 
 export const ButtonSize = {
   Small: 'small',
@@ -54,11 +55,12 @@ const ActionButton: React.FC<ActionButtonProps> = ({
   isActive = false,
 }) => {
   const isConnected = useRobotOnline();
+  const { overlayVisible } = useOverlay();
   const shouldDisable = disabled || !isConnected;
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (!keys) return;
+      if (!keys || overlayVisible) return;
 
       if (keys.has(event.key.toLowerCase())) {
         event.preventDefault();
@@ -75,7 +77,7 @@ const ActionButton: React.FC<ActionButtonProps> = ({
         window.removeEventListener('keydown', onKeyDown);
       }
     }
-  }, [keys, onClick, shouldDisable]);
+  }, [keys, onClick, shouldDisable, overlayVisible]);
 
   return (
     <button

@@ -1,26 +1,14 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import constate from 'constate';
 
-interface OverlayContextValue {
-  overlayVisible: boolean;
-  setOverlayVisible: (v: boolean) => void;
-}
-
-const OverlayContext = createContext<OverlayContextValue | null>(null);
-
-export function OverlayProvider({ children }: { children: React.ReactNode }) {
+function useOverlayState() {
   const [overlayVisible, setOverlayVisible] = useState(false);
 
   useEffect(() => {
     document.body.style.overflow = overlayVisible ? 'hidden' : '';
   }, [overlayVisible]);
 
-  return (
-    <OverlayContext.Provider value={{ overlayVisible, setOverlayVisible }}>
-      {children}
-    </OverlayContext.Provider>
-  );
+  return { overlayVisible, setOverlayVisible };
 }
 
-export function useOverlay() {
-  return useContext(OverlayContext)!;
-}
+export const [OverlayProvider, useOverlay] = constate(useOverlayState);
