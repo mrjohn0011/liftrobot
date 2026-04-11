@@ -1,5 +1,6 @@
 import cn from 'classnames';
-import { useWsConnection } from '../hooks/useWsConnection';
+import { useWsConnection } from '../../hooks/useWsConnection';
+import { useEffect } from 'react';
 
 export const ButtonSize = {
   Small: 'small',
@@ -16,6 +17,7 @@ export type ButtonColor = (typeof ButtonColor)[keyof typeof ButtonColor];
 
 interface ActionButtonProps {
   label: string;
+  keys?: Set<string>;
   onClick: () => void;
   size?: ButtonSize;
   disabled?: boolean;
@@ -42,24 +44,47 @@ const ACTIVE_CLASSES: Record<ButtonColor, string> = {
 const BASE = 'font-bold shadow-lg select-none transition-all rounded-xl';
 const DISABLED = 'opacity-40 pointer-events-none';
 
-export function ActionButton({
+const ActionButton: React.FC<ActionButtonProps> = ({
   label,
   onClick,
+  keys,
   size = ButtonSize.Large,
   disabled = false,
   color = ButtonColor.Gray,
   isActive = false,
-}: ActionButtonProps) {
+}) => {
   const isConnected = useWsConnection();
+  const shouldDisable = disabled || !isConnected;
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!keys) return;
+
+      if (keys.has(event.key.toLowerCase())) {
+        event.preventDefault();
+        if (!shouldDisable) {
+          onClick();
+        }
+      }
+    }
+    if (keys && keys.size > 0) {
+      window.addEventListener('keydown', onKeyDown);
+    }
+    return () => {
+      if (keys && keys.size > 0) {
+        window.removeEventListener('keydown', onKeyDown);
+      }
+    }
+  }, [keys, onClick, shouldDisable]);
 
   return (
     <button
-      disabled={!isConnected || disabled}
+      disabled={shouldDisable}
       className={cn(
         BASE,
         SIZE_CLASSES[size],
         isActive ? ACTIVE_CLASSES[color] : IDLE_CLASSES[color],
-        { [DISABLED]: !isConnected || disabled },
+        { [DISABLED]: shouldDisable },
       )}
       onClick={onClick}
     >
@@ -67,3 +92,6 @@ export function ActionButton({
     </button>
   );
 }
+
+ActionButton.displayName = 'ActionButton';
+export default ActionButton;

@@ -33,11 +33,6 @@ async def index():
     return FileResponse(str(FRONTEND_DIR / "dist" / "index.html"))
 
 
-@app.get("/cam/view", response_class=HTMLResponse)
-async def cam_view():
-    return FileResponse(str(BASE_DIR / "cam_view.html"))
-
-
 # ── WebSocket broker ──────────────────────────────────────────────────────────
 
 robot_ws: WebSocket | None = None

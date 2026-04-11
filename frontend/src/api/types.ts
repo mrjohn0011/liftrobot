@@ -41,8 +41,6 @@ export interface RobotState {
   distance_left_mm: number;
 }
 
-export type Direction = 'w' | 'a' | 's' | 'd' | 'space';
-
 export interface RobotConfig {
   ssid: string;
   pass: string;
