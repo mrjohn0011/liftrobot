@@ -31,7 +31,7 @@ const MovementParams: React.FC = () => {
       />
 
       <Slider
-        prefix="Мин. дист."
+        prefix="Дист."
         min={20}
         max={500}
         step={10}

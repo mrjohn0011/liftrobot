@@ -115,17 +115,17 @@ export function CameraFeed({ onMarkers }: Props) {
         </div>
       </Heading>
 
-      <Panel bgClassName="bg-black" className="self-center overflow-hidden w-[320px] h-[240px] relative">
+      <Panel bgClassName="bg-black" className="self-center overflow-hidden w-full xl:w-[320px] relative">
         <canvas
           ref={canvasRef}
           className={cn({
             'block': connected,
             'hidden': !connected,
-          }, "w-full h-full")}
+          }, "w-full h-auto max-w-[320px] mx-auto aspect-32/24")}
         />
         {!connected && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <span className="text-gray-500">Камера не подключена</span>
+          <div className="flex h-[240px] flex-1">
+            <span className="text-gray-500 m-auto">Камера не подключена</span>
           </div>
         )}
       </Panel>
