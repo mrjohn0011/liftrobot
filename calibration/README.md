@@ -1,7 +1,7 @@
 # Калибровка камеры ESP32-CAM
 
 Три скрипта, которые нужно запустить по порядку один раз.  
-После калибровки `aruco_detector.py` автоматически подхватит результат и расстояние будет точным.
+После калибровки Go-сервер автоматически подхватит результат и расстояние будет точным.
 
 ---
 
@@ -47,13 +47,13 @@ python capture_calibration.py [--host localhost:8000] [--out calib_images]
 ## Шаг 3 — Выполнить калибровку
 
 ```bash
-python run_calibration.py [--images calib_images] [--out ../calib.npz]
+python run_calibration.py [--images calib_images] [--out ../server/calibration/calib.npz]
 ```
 
 Обрабатывает кадры из `calib_images/`, находит углы шахматной доски и вычисляет параметры камеры.
 
-Результат сохраняется в `calib.npz` рядом с `aruco_detector.py`.  
-При следующем запуске сервера детектор загрузит его автоматически.
+Результат сохраняется в `server/calibration/calib.npz`.  
+При следующей сборке Docker-образа файл будет включён в контейнер.
 
 **Качество калибровки** оценивается по ошибке репроекции:
 
@@ -71,11 +71,12 @@ python run_calibration.py [--images calib_images] [--out ../calib.npz]
 
 ```
 calibration/
-├── calibration_board.py   # Шаг 1: вывод доски на экран
-├── capture_calibration.py # Шаг 2: сбор кадров с камеры
-├── run_calibration.py     # Шаг 3: вычисление параметров
+├── calibration_board.py        # Шаг 1: вывод доски на экран
+├── capture_calibration.py      # Шаг 2: сбор кадров с камеры
+├── run_calibration.py          # Шаг 3: вычисление параметров
+├── calib_images/               # создаётся автоматически на шаге 2
 └── README.md
 
-calib_images/              # создаётся автоматически на шаге 2
-calib.npz                  # результат калибровки, читается aruco_detector.py
+server/calibration/
+└── calib.npz                   # результат калибровки, читается Go-сервером
 ```

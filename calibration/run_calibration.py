@@ -1,13 +1,13 @@
 """
 Калибрует камеру по шахматной доске из папки с кадрами.
-Результат сохраняется в calib.npz — его использует aruco_detector.py.
+Результат сохраняется в server/calibration/calib.npz — его читает Go-сервер.
 
 Настройки доски должны совпадать с calibration_board.py:
     BOARD_SIZE = (9, 6)  — внутренние углы
     SQUARE_MM  = 25      — физический размер квадрата в мм (измерьте линейкой!)
 
-Запуск:
-    python run_calibration.py [--images calib_images] [--out calib.npz]
+Запуск (из папки calibration/):
+    python run_calibration.py [--images calib_images] [--out ../server/calibration/calib.npz]
 """
 import argparse
 import glob
@@ -80,12 +80,12 @@ def run(images_dir: str, out_path: str):
 
     np.savez(out_path, camera_matrix=camera_matrix, dist_coeffs=dist_coeffs)
     print(f"\nСохранено в {out_path!r}")
-    print("Теперь aruco_detector.py подхватит эти данные автоматически.")
+    print("Go-сервер подхватит эти данные автоматически при следующем запуске.")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--images", default="calib_images", help="папка с кадрами")
-    parser.add_argument("--out",    default="calib.npz",    help="файл для сохранения результата")
+    parser.add_argument("--out",    default="../server/calibration/calib.npz", help="файл для сохранения результата")
     args = parser.parse_args()
     run(args.images, args.out)

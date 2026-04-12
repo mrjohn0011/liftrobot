@@ -3,7 +3,7 @@
 lib
 .DS_Store
 .venv
+.claude
 __pycache__
 .env
 node_modules
-calib_images

@@ -11,10 +11,10 @@ RUN npm run build
 FROM ghcr.io/hybridgroup/opencv:4.10.0 AS go-build
 
 WORKDIR /src
-COPY go-server/go.mod go-server/go.sum ./
+COPY server/go.mod server/go.sum ./
 RUN go mod download
 
-COPY go-server/ ./
+COPY server/ ./
 RUN go build -o /server .
 RUN go build -o /mock_robot ./cmd/mock_robot
 
@@ -42,7 +42,7 @@ WORKDIR /app
 COPY --from=go-build /server     ./server
 COPY --from=go-build /mock_robot ./mock_robot
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
-COPY server/calibration/ ./calibration/
+COPY server/calibration/calib.npz ./calibration/calib.npz
 
 ENV FRONTEND_DIR=/app/frontend
 ENV CALIB_DIR=/app/calibration
