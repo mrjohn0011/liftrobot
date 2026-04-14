@@ -124,7 +124,40 @@ func uiHandler(w http.ResponseWriter, r *http.Request) {
 
 // ── Camera broker ─────────────────────────────────────────────────────────────
 
-const camFrameTimeout = 5 * time.Second
+const (
+	camFrameTimeout  = 5 * time.Second
+	camWriteTimeout  = 2 * time.Second
+	camClientBufSize = 1
+)
+
+// camFrame holds a decoded JPEG and its ArUco JSON payload.
+type camFrame struct {
+	jpeg  []byte
+	aruco []byte
+}
+
+// camStreamClient is a fan-out recipient with its own send channel.
+type camStreamClient struct {
+	ws   *websocket.Conn
+	send chan camFrame
+}
+
+// sendLoop runs in a dedicated goroutine per client. It pulls frames from the
+// personal channel and writes them with a deadline, so a slow/hung client
+// never blocks the broadcaster.
+func (c *camStreamClient) sendLoop() {
+	for f := range c.send {
+		c.ws.SetWriteDeadline(time.Now().Add(camWriteTimeout))
+		if err := c.ws.WriteMessage(websocket.BinaryMessage, f.jpeg); err != nil {
+			break
+		}
+		c.ws.SetWriteDeadline(time.Now().Add(camWriteTimeout))
+		if err := c.ws.WriteMessage(websocket.TextMessage, f.aruco); err != nil {
+			break
+		}
+	}
+	c.ws.Close()
+}
 
 var (
 	camMu            sync.RWMutex
@@ -132,8 +165,46 @@ var (
 	camIP            string
 	camAlive         bool
 	camStreamMu      sync.Mutex
-	camStreamClients = make(map[*websocket.Conn]struct{})
+	camStreamClients = make(map[*websocket.Conn]*camStreamClient)
+
+	// frameQueue decouples ArUco detection from the camera reader.
+	// Buffer of 1: if detection is slow, the oldest unprocessed frame is
+	// replaced by the newest one (drop-and-replace via non-blocking send).
+	frameQueue = make(chan []byte, 1)
 )
+
+func init() {
+	go frameProcessor()
+}
+
+// frameProcessor runs DetectAruco off the camera read goroutine so that
+// detection latency never delays reading the next frame from the camera.
+func frameProcessor() {
+	type arucoMsg struct {
+		Type    string       `json:"type"`
+		Markers []MarkerInfo `json:"markers"`
+	}
+	for jpeg := range frameQueue {
+		markers := DetectAruco(jpeg)
+		arucoJSON, _ := json.Marshal(arucoMsg{"aruco_data", markers})
+		broadcastCamFrame(camFrame{jpeg: jpeg, aruco: arucoJSON})
+	}
+}
+
+// enqueueFrame puts a JPEG into frameQueue, replacing a stale frame if the
+// processor has not caught up yet.
+func enqueueFrame(jpeg []byte) {
+	select {
+	case frameQueue <- jpeg:
+	default:
+		// Drain the stale frame, then enqueue the fresh one.
+		select {
+		case <-frameQueue:
+		default:
+		}
+		frameQueue <- jpeg
+	}
+}
 
 func broadcastCamStatus(connected bool) {
 	type camStatus struct {
@@ -145,28 +216,28 @@ func broadcastCamStatus(connected bool) {
 	ip := camIP
 	camMu.RUnlock()
 	b, _ := json.Marshal(camStatus{"cam_status", connected, ip})
+
 	camStreamMu.Lock()
 	defer camStreamMu.Unlock()
-	for c := range camStreamClients {
-		if err := c.WriteMessage(websocket.TextMessage, b); err != nil {
-			c.Close()
-			delete(camStreamClients, c)
+	for _, c := range camStreamClients {
+		c.ws.SetWriteDeadline(time.Now().Add(camWriteTimeout))
+		if err := c.ws.WriteMessage(websocket.TextMessage, b); err != nil {
+			c.ws.Close()
+			close(c.send)
+			delete(camStreamClients, c.ws)
 		}
 	}
 }
 
-func broadcastCamFrame(frame []byte, aruco []byte) {
+func broadcastCamFrame(f camFrame) {
 	camStreamMu.Lock()
 	defer camStreamMu.Unlock()
-	for c := range camStreamClients {
-		if err := c.WriteMessage(websocket.BinaryMessage, frame); err != nil {
-			c.Close()
-			delete(camStreamClients, c)
-			continue
-		}
-		if err := c.WriteMessage(websocket.TextMessage, aruco); err != nil {
-			c.Close()
-			delete(camStreamClients, c)
+	for ws, c := range camStreamClients {
+		select {
+		case c.send <- f:
+		default:
+			// Client send buffer full — drop this frame for that client.
+			_ = ws
 		}
 	}
 }
@@ -191,14 +262,13 @@ func camWSHandler(w http.ResponseWriter, r *http.Request) {
 		ws.SetReadDeadline(time.Now().Add(camFrameTimeout))
 		mt, msg, err := ws.ReadMessage()
 		if err != nil {
-			// Timeout or disconnect
 			camMu.Lock()
 			alive := camAlive
+			if alive {
+				camAlive = false
+			}
 			camMu.Unlock()
 			if alive {
-				camMu.Lock()
-				camAlive = false
-				camMu.Unlock()
 				log.Println("Camera frame timeout — declaring offline")
 				broadcastCamStatus(false)
 			}
@@ -206,13 +276,12 @@ func camWSHandler(w http.ResponseWriter, r *http.Request) {
 				websocket.IsUnexpectedCloseError(err) {
 				break
 			}
-			// Timeout: reset deadline and continue waiting
+			// Timeout: reset deadline and keep waiting
 			ws.SetReadDeadline(time.Time{})
 			continue
 		}
 
 		if mt == websocket.TextMessage {
-			// IP announcement from camera
 			var data struct {
 				IP string `json:"ip"`
 			}
@@ -236,13 +305,7 @@ func camWSHandler(w http.ResponseWriter, r *http.Request) {
 			broadcastCamStatus(true)
 		}
 
-		markers := DetectAruco(msg)
-		type arucoMsg struct {
-			Type    string       `json:"type"`
-			Markers []MarkerInfo `json:"markers"`
-		}
-		arucoJSON, _ := json.Marshal(arucoMsg{"aruco_data", markers})
-		broadcastCamFrame(msg, arucoJSON)
+		enqueueFrame(msg)
 	}
 
 	camMu.Lock()
@@ -262,7 +325,7 @@ func camStreamHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Send current camera status immediately
+	// Send current camera status immediately before entering the map.
 	camMu.RLock()
 	connected := camAlive
 	ip := camIP
@@ -273,13 +336,21 @@ func camStreamHandler(w http.ResponseWriter, r *http.Request) {
 		IP        string `json:"ip,omitempty"`
 	}
 	b, _ := json.Marshal(camStatus{"cam_status", connected, ip})
+	ws.SetWriteDeadline(time.Now().Add(camWriteTimeout))
 	ws.WriteMessage(websocket.TextMessage, b)
+	ws.SetWriteDeadline(time.Time{})
+
+	client := &camStreamClient{
+		ws:   ws,
+		send: make(chan camFrame, camClientBufSize),
+	}
+	go client.sendLoop()
 
 	camStreamMu.Lock()
-	camStreamClients[ws] = struct{}{}
+	camStreamClients[ws] = client
 	camStreamMu.Unlock()
 
-	// Read until disconnect (client sends nothing, just drains)
+	// Drain incoming messages until the client disconnects.
 	for {
 		if _, _, err := ws.ReadMessage(); err != nil {
 			break
@@ -289,6 +360,7 @@ func camStreamHandler(w http.ResponseWriter, r *http.Request) {
 	camStreamMu.Lock()
 	delete(camStreamClients, ws)
 	camStreamMu.Unlock()
+	close(client.send) // signals sendLoop to exit
 }
 
 // ── HTTP ──────────────────────────────────────────────────────────────────────
