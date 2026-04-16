@@ -1,11 +1,11 @@
 package main
 
 import (
-	"log"
+	"fmt"
 	"net/http"
 )
 
-func main(){
+func main() {
 	server := http.NewServeMux()
 	videoServer := NewVideoServer()
 
@@ -14,6 +14,8 @@ func main(){
 
 	videoServer.StartTelemetryWorker()
 
-	log.Println("Server is running on :8000")
-	http.ListenAndServe(":8000", server)
+	fmt.Println("Server is running on :8000")
+	if err := http.ListenAndServe(":8000", server); err != nil {
+		fmt.Printf("Server error: %v\n", err)
+	}
 }

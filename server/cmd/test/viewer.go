@@ -2,24 +2,22 @@ package main
 
 import (
 	"encoding/json"
-	"sync"
 )
 
 type Viewer struct {
-	frames chan []byte
+	frames    chan []byte
 	telemetry chan []byte
-	tData *Telemetry
-	mu sync.RWMutex
+	tData     *Telemetry
 }
-
-func (v *Viewer) CollectTelemetry(telemetry *TelemetryResponse) {
+ 
+func (v *Viewer) collectTelemetry(telemetry *TelemetryResponse) {
 	telemetry.ClientFps = v.tData.GetFps()
 	telemetry.ClientDroppedFrames = v.tData.GetDropFrameCount()
 }
 
 func (v *Viewer) SendTelemetry(telemetry *TelemetryResponse) error {
 	clientTelemetry := *telemetry
-	v.CollectTelemetry(&clientTelemetry)
+	v.collectTelemetry(&clientTelemetry)
 	data, err := json.Marshal(clientTelemetry)
 	if err != nil {
 		return err
@@ -32,4 +30,3 @@ func (v *Viewer) SendTelemetry(telemetry *TelemetryResponse) error {
 
 	return nil
 }
-
