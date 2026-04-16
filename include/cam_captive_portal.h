@@ -65,6 +65,11 @@ static const char CAM_SETTINGS_HTML[] PROGMEM = R"rawhtml(
       <input name="jpeg_quality" type="number" min="0" max="63" value="%JPEG_QUALITY%"
              placeholder="по умолчанию: 12">
       <p class="hint">Рекомендуется 10–20. Значение 0 — максимальное качество, 63 — минимальное.</p>
+
+      <label>Интервал между кадрами, мс</label>
+      <input name="frame_interval" type="number" min="40" max="2000" value="%FRAME_INTERVAL%"
+             placeholder="по умолчанию: 200">
+      <p class="hint">200 = 5 FPS, 100 = 10 FPS, 67 = 15 FPS. Меньше — выше нагрузка на WiFi.</p>
     </fieldset>
 
     <button type="submit">Save &amp; Reboot</button>
@@ -87,6 +92,7 @@ static String _camBuildPage(const RobotConfig& cfg, bool apMode) {
     page.replace("%SEL_FB1%",  cfg.fbCount == 1   ? "selected" : "");
     page.replace("%SEL_FB2%",  cfg.fbCount == 2   ? "selected" : "");
     page.replace("%JPEG_QUALITY%", String(cfg.jpegQuality));
+    page.replace("%FRAME_INTERVAL%", String(cfg.frameInterval));
     return page;
 }
 
@@ -127,7 +133,8 @@ static void _camRegisterRoutes(RobotConfig& cfg, bool apMode) {
         cfg.ghUrl       = "";
         cfg.frameSize   = (uint8_t)_camServer.arg("frame_size").toInt();
         cfg.fbCount     = (uint8_t)constrain(_camServer.arg("fb_count").toInt(), 1, 2);
-        cfg.jpegQuality = (uint8_t)constrain(_camServer.arg("jpeg_quality").toInt(), 0, 63);
+        cfg.jpegQuality   = (uint8_t)constrain(_camServer.arg("jpeg_quality").toInt(), 0, 63);
+        cfg.frameInterval = (uint16_t)constrain(_camServer.arg("frame_interval").toInt(), 40, 2000);
 
         configSave(cfg);
         logPrint("[CamSettings] Saved. Rebooting...");

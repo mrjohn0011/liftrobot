@@ -27,8 +27,7 @@
 #define CAM_PIN_PCLK 22
 
 // ── Timing ────────────────────────────────────────────────────────────────────
-// Target ~5 FPS: enough for robot cam, avoids TCP buffer overflow
-#define FRAME_INTERVAL_MS 200
+// Frame interval is loaded from NVS (camConfig.frameInterval), default 200 ms = 5 FPS
 
 // WiFi connection timeout
 #define WIFI_TIMEOUT_MS 10000
@@ -64,9 +63,9 @@ static bool cameraInit() {
     config.pin_reset = CAM_PIN_RESET;
     config.xclk_freq_hz = 20000000;
     config.pixel_format = PIXFORMAT_JPEG;
-    config.frame_size   = (camConfig.frameSize == 0) ? FRAMESIZE_QVGA : FRAMESIZE_VGA;
+    config.frame_size = (camConfig.frameSize == 0) ? FRAMESIZE_QVGA : FRAMESIZE_VGA;
     config.jpeg_quality = camConfig.jpegQuality;
-    config.fb_count     = camConfig.fbCount;
+    config.fb_count = camConfig.fbCount;
     config.grab_mode = CAMERA_GRAB_LATEST;
 
     esp_err_t err = esp_camera_init(&config);
@@ -229,7 +228,7 @@ void loop() {
     if (!wsConnected) return;
 
     uint32_t now = millis();
-    if (now - lastFrameMs >= FRAME_INTERVAL_MS) {
+    if (now - lastFrameMs >= camConfig.frameInterval) {
         lastFrameMs = now;
         sendFrame();
     }
