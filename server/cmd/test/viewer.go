@@ -8,16 +8,13 @@ import (
 type Viewer struct {
 	frames chan []byte
 	telemetry chan []byte
-	fps int
-	droppedFrames int64
+	tData *Telemetry
 	mu sync.RWMutex
 }
 
 func (v *Viewer) CollectTelemetry(telemetry *TelemetryResponse) {
-	v.mu.RLock()
-	telemetry.ClientFps = v.fps
-	telemetry.ClientDroppedFrames = v.droppedFrames
-	v.mu.RUnlock()
+	telemetry.ClientFps = v.tData.GetFps()
+	telemetry.ClientDroppedFrames = v.tData.GetDropFrameCount()
 }
 
 func (v *Viewer) SendTelemetry(telemetry *TelemetryResponse) error {
@@ -36,8 +33,3 @@ func (v *Viewer) SendTelemetry(telemetry *TelemetryResponse) error {
 	return nil
 }
 
-func (v *Viewer) SetFps(fps int) {
-	v.mu.Lock()
-	v.fps = fps
-	v.mu.Unlock()
-}

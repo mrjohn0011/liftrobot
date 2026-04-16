@@ -78,9 +78,9 @@ export function CameraFeed({ onMarkers }: Props) {
       if (typeof e.data === 'string') {
         const msg = JSON.parse(e.data);
         console.log('Received message:', msg)
-        if (msg.type === 'cam_status') {
-          setConnected(msg.connected);
-          setCamIp(msg.ip ?? null);
+        if (msg.type === 'telemetry') {
+          setConnected(msg.camera_online);
+          setCamIp(msg.camera_ip ?? null);
         } else if (msg.type === 'aruco_data') {
           markersRef.current = mergeMarkers(
             msg.markers ?? [],

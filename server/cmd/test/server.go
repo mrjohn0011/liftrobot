@@ -29,8 +29,7 @@ func (srv *VideoServer) AddViewer(conn *websocket.Conn) *Viewer {
 	viewer := &Viewer{
 		frames: make(chan []byte, 1),
 		telemetry: make(chan []byte, 1),
-		droppedFrames: 0,
-		fps: 0,
+		tData: NewTelemetry(),
 	}
 
 	srv.mu.Lock()
@@ -39,7 +38,7 @@ func (srv *VideoServer) AddViewer(conn *websocket.Conn) *Viewer {
 
 	log.Println("Viewer connected")
 	if (srv.camera != nil){
-		telemetry := &TelemetryResponse{}
+		telemetry := NewTelemetryResponse()
 		srv.camera.CollectTelemetry(telemetry)
 		_ = viewer.SendTelemetry(telemetry)
 	}
@@ -56,14 +55,32 @@ func NewVideoServer() *VideoServer {
 	}
 }
 
-func (srv *VideoServer) BroadcastTelemetry(){
-	telemetry := &TelemetryResponse{}
-	srv.camera.CollectTelemetry(telemetry)
+func (srv *VideoServer) StartTelemetryWorker(){
+	go func(){
+		ticker := time.NewTicker(5 * time.Second)
+		defer ticker.Stop()
+		for range ticker.C {
+			srv.BroadcastTelemetry(true)
+		}
+	}()
+}
+
+func (srv *VideoServer) BroadcastTelemetry(shouldClear bool){
+	telemetry := NewTelemetryResponse()
+	if (srv.camera != nil){
+		srv.camera.CollectTelemetry(telemetry)
+		if (shouldClear){
+			srv.camera.TData.Clear()
+		}
+	}
 
 	srv.mu.RLock()
 	defer srv.mu.RUnlock()
-	for _, cl := range srv.viewers {
-		_ = cl.SendTelemetry(telemetry)
+	for _, v := range srv.viewers {
+		_ = v.SendTelemetry(telemetry)
+		if (shouldClear){
+			v.tData.Clear()
+		}
 	}
 }
 
@@ -74,17 +91,19 @@ func (srv *VideoServer) Broadcast(frame []byte){
 	for _, v := range srv.viewers {
 		select {
 		case v.frames <- frame:
+			atomic.AddInt64(&v.tData.frameCount, 1)
 		default:
 			select {
 			case <- v.frames:
-				atomic.AddInt64(&v.droppedFrames, 1)
+				atomic.AddInt64(&v.tData.dropFrameCount, 1)
 			default:
 			}
 
 			select {
 			case v.frames <- frame:
+				atomic.AddInt64(&v.tData.frameCount, 1)
 			default:
-				atomic.AddInt64(&v.droppedFrames, 1)
+				atomic.AddInt64(&v.tData.dropFrameCount, 1)
 			}
 		}
 	}
@@ -99,8 +118,6 @@ func (srv *VideoServer) CameraHandler(w http.ResponseWriter, r *http.Request){
 	defer conn.Close()
 
 	log.Println("Camera connected")
-	fpsCheckTime := time.Now()
-	fps := 0
 
 	for {
 		msgType, frame, err := conn.ReadMessage()
@@ -121,31 +138,26 @@ func (srv *VideoServer) CameraHandler(w http.ResponseWriter, r *http.Request){
 
 			srv.mu.Lock()
 			if srv.camera == nil {
-				srv.camera = &Camera{}
+				srv.camera = NewCamera()
 			}
 			srv.mu.Unlock()
-			srv.camera.Set(camStatus.Connected, camStatus.Ip, 0)
+			srv.camera.Set(true, camStatus.Ip)
 
-			srv.BroadcastTelemetry()
+			srv.BroadcastTelemetry(false)
 			continue
 		}
 
 		// Broadcast frame binary data
 		if msgType == websocket.BinaryMessage {
-			fps++
-			if (time.Since(fpsCheckTime) >= 5 * time.Second){
-				srv.camera.SetFps(fps / 5)
-				fpsCheckTime = time.Now()
-				fps = 0
-			}
-
+			atomic.AddInt64(&srv.camera.TData.frameCount, 1)
 			srv.Broadcast(frame)
 		}
 	}
 
 	fmt.Println("Camera disconnected")
-	srv.camera.Set(false, "", 0)
-	srv.BroadcastTelemetry()
+	srv.camera.Set(false, "")
+	srv.camera.TData.Clear()
+	srv.BroadcastTelemetry(true)
 }
 
 func (srv *VideoServer) ViewerHandler(w http.ResponseWriter, r *http.Request){
@@ -156,37 +168,29 @@ func (srv *VideoServer) ViewerHandler(w http.ResponseWriter, r *http.Request){
 	}
 	defer conn.Close()
 	
-	// Registering a new client
-	client := srv.AddViewer(conn)
+	// Registering a new viewer
+	viewer := srv.AddViewer(conn)
 
-	// Sending frames to client
-	go func () {
-		fpsCheckTime := time.Now()
-		fps := 0	
-
+	// Sending data to browser
+	go func () {	
 		for {
 			select {
-			case statusData, ok := <- client.telemetry:
+			case telemetryData, ok := <- viewer.telemetry:
 				if (!ok){
 					return
 				}
 				conn.SetWriteDeadline(time.Now().Add(time.Second * 2))
-				if err := conn.WriteMessage(websocket.TextMessage, statusData); err != nil {
+				if err := conn.WriteMessage(websocket.TextMessage, telemetryData); err != nil {
 					return
 				}
 				
-			case frame, ok := <- client.frames:
+			case frame, ok := <- viewer.frames:
 				if (!ok) {
 					return
 				}
-				fps++
-				if (time.Since(fpsCheckTime) >= 5 * time.Second){
-					client.SetFps(fps / 5)
-					fpsCheckTime = time.Now()
-					fps = 0
-				}
 
 				conn.SetWriteDeadline(time.Now().Add(time.Second * 2))
+				
 				if err := conn.WriteMessage(websocket.BinaryMessage, frame); err != nil {
 					return
 				}
@@ -203,7 +207,7 @@ func (srv *VideoServer) ViewerHandler(w http.ResponseWriter, r *http.Request){
 
 	// Unregistering client and closing the channel
 	srv.RemoveConnection(conn)
-	close(client.frames)
-	close(client.telemetry)
+	close(viewer.frames)
+	close(viewer.telemetry)
 	log.Println("Viewer disconnected")
 }
