@@ -77,6 +77,7 @@ export function CameraFeed({ onMarkers }: Props) {
     ws.onmessage = async (e: MessageEvent<Blob | string>) => {
       if (typeof e.data === 'string') {
         const msg = JSON.parse(e.data);
+        console.log('Received message:', msg)
         if (msg.type === 'cam_status') {
           setConnected(msg.connected);
           setCamIp(msg.ip ?? null);
