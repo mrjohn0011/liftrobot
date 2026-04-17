@@ -13,21 +13,6 @@ const (
 	MarkerSizeMm = 30.9
 )
 
-// Calibration data for robot camera
-var (
-	// Camera Matrix (mtx) - 3x3
-	camMtx = []float64{
-		290.39520024222685, 0.0, 154.16884335751925,
-		0.0, 289.4113380167778, 131.39233225552147,
-		0.0, 0.0, 1.0,
-	}
-	// Distortion Coefficients (dist) - 1x5
-	distCoeffs = []float64{
-		-0.03190362834056818, 0.26547577817938117, 0.002005118190611982,
-		0.0007657609470104757, -0.6780840433341111,
-	}
-)
-
 type Marker struct {
 	Id       int          `json:"id"`
 	Distance float64      `json:"distance_mm"`
