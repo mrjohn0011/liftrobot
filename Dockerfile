@@ -15,7 +15,7 @@ COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 
 COPY backend/ ./
-RUN go build -o /server ./cmd/server
+RUN CGO_LDFLAGS="-ltbb" go build -o /server ./cmd/server
 RUN go build -o /mock_robot ./cmd/mock_robot
 
 # ── Stage 3: minimal runtime (same base as build to share libc/glibc ABI) ────
