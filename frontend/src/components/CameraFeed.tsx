@@ -153,9 +153,9 @@ export function CameraFeed({ onMarkers }: Props) {
             </div>
           </div>
           <div className="flex gap-4 text-xs font-mono text-gray-400 font-thin">
-            <span>Cam FPS: {telemetry.camera_fps}</span>
             <span>FPS: {telemetry.client_fps}</span>
-            <span>DF: {telemetry.client_dropped_frames}</span>
+            <span>FPS камеры: {telemetry.camera_fps}</span>
+            <span>Потери: {telemetry.client_dropped_frames}</span>
           </div>
         </div>
 
