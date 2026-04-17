@@ -9,7 +9,7 @@ import (
 
 func newTestViewer() *Viewer {
 	return &Viewer{
-		frames:    make(chan []byte, 1),
+		frames:    make(chan FrameMessage, 1),
 		telemetry: make(chan []byte, 1),
 		tData:     NewTelemetry(),
 	}

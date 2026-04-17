@@ -5,7 +5,7 @@ import (
 )
 
 type Viewer struct {
-	frames    chan []byte
+	frames    chan FrameMessage
 	telemetry chan []byte
 	tData     *Telemetry
 }

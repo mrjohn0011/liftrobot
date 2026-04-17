@@ -37,16 +37,16 @@ func TestVideoServer_Broadcast_DropsOldFrame(t *testing.T) {
 	v := newTestViewer()
 	srv.viewers[nil] = v
 
-	old := []byte("old-frame")
-	new_ := []byte("new-frame")
+	old := FrameMessage{Image: []byte("old-frame")}
+	new_ := FrameMessage{Image: []byte("new-frame")}
 
 	v.frames <- old // fill the channel (capacity 1)
 	srv.Broadcast(new_)
 
 	select {
 	case got := <-v.frames:
-		if string(got) != string(new_) {
-			t.Errorf("expected new frame %q, got %q", new_, got)
+		if string(got.Image) != string(new_.Image) {
+			t.Errorf("expected new frame %q, got %q", new_.Image, got.Image)
 		}
 	default:
 		t.Error("expected a frame in the channel")
@@ -59,7 +59,7 @@ func TestVideoServer_Broadcast_IncrementsFrameCount(t *testing.T) {
 	v := newTestViewer()
 	srv.viewers[nil] = v
 
-	srv.Broadcast([]byte("frame"))
+	srv.Broadcast(FrameMessage{Image: []byte("frame")})
 	if got := atomic.LoadInt64(&v.tData.frameCount); got != 1 {
 		t.Errorf("expected frameCount=1, got %d", got)
 	}
@@ -71,8 +71,8 @@ func TestVideoServer_Broadcast_IncrementsDropCount(t *testing.T) {
 	v := newTestViewer()
 	srv.viewers[nil] = v
 
-	v.frames <- []byte("fill") // channel full
-	srv.Broadcast([]byte("frame"))
+	v.frames <- FrameMessage{Image: []byte("fill")} // channel full
+	srv.Broadcast(FrameMessage{Image: []byte("frame")})
 
 	if got := atomic.LoadInt64(&v.tData.dropFrameCount); got != 1 {
 		t.Errorf("expected dropFrameCount=1, got %d", got)
@@ -85,8 +85,8 @@ func TestVideoServer_Broadcast_DropAndWriteCounters(t *testing.T) {
 	v := newTestViewer()
 	srv.viewers[nil] = v
 
-	v.frames <- []byte("old") // fill channel
-	srv.Broadcast([]byte("new"))
+	v.frames <- FrameMessage{Image: []byte("old")} // fill channel
+	srv.Broadcast(FrameMessage{Image: []byte("new")})
 
 	if drops := atomic.LoadInt64(&v.tData.dropFrameCount); drops != 1 {
 		t.Errorf("expected dropFrameCount=1, got %d", drops)

@@ -41,7 +41,7 @@ func (srv *VideoServer) removeViewer(conn *websocket.Conn) {
 
 func (srv *VideoServer) addViewer(conn *websocket.Conn) *Viewer {
 	viewer := &Viewer{
-		frames:    make(chan []byte, 1),
+		frames:    make(chan FrameMessage, 1),
 		telemetry: make(chan []byte, 1),
 		tData:     NewTelemetry(),
 	}
@@ -91,13 +91,13 @@ func (srv *VideoServer) BroadcastTelemetry(shouldClear bool) {
 	}
 }
 
-func (srv *VideoServer) Broadcast(frame []byte) {
+func (srv *VideoServer) Broadcast(msg FrameMessage) {
 	srv.mu.RLock()
 	defer srv.mu.RUnlock()
 
 	for _, v := range srv.viewers {
 		select {
-		case v.frames <- frame:
+		case v.frames <- msg:
 			atomic.AddInt64(&v.tData.frameCount, 1)
 		default:
 			select {
@@ -107,7 +107,7 @@ func (srv *VideoServer) Broadcast(frame []byte) {
 			}
 
 			select {
-			case v.frames <- frame:
+			case v.frames <- msg:
 				atomic.AddInt64(&v.tData.frameCount, 1)
 			default:
 				atomic.AddInt64(&v.tData.dropFrameCount, 1)
@@ -157,7 +157,7 @@ func (srv *VideoServer) CameraHandler(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			atomic.AddInt64(&cam.TData.frameCount, 1)
-			srv.Broadcast(frame)
+			srv.Broadcast(NewFrameMessage(frame, DetectMarkers(frame)))
 		}
 	}
 
@@ -190,13 +190,22 @@ func (srv *VideoServer) ViewerHandler(w http.ResponseWriter, r *http.Request) {
 				if err := conn.WriteMessage(websocket.TextMessage, telemetryData); err != nil {
 					return
 				}
-			case frame, ok := <-viewer.frames:
+			case msg, ok := <-viewer.frames:
 				if !ok {
 					return
 				}
 				conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
-				if err := conn.WriteMessage(websocket.BinaryMessage, frame); err != nil {
+				if err := conn.WriteMessage(websocket.BinaryMessage, msg.Image); err != nil {
 					return
+				}
+				if len(msg.Markers) > 0 {
+					markersData, err := json.Marshal(msg)
+					if err == nil {
+						conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
+						if err := conn.WriteMessage(websocket.TextMessage, markersData); err != nil {
+							return
+						}
+					}
 				}
 			}
 		}
