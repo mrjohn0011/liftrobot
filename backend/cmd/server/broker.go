@@ -1,0 +1,213 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/gorilla/websocket"
+)
+
+const (
+	brokerWriteTimeout  = 2 * time.Second
+	uiClientChanBufSize = 8
+)
+
+// robotStatusMsg is sent to UI clients when the robot connects or disconnects.
+type robotStatusMsg struct {
+	Type      string `json:"type"`
+	Connected bool   `json:"connected"`
+}
+
+// uiClient wraps a single browser WebSocket connection with a dedicated write
+// channel, so broadcasts never race with the initial-status write in UIHandler.
+type uiClient struct {
+	conn *websocket.Conn
+	send chan []byte // serialized JSON messages; closed on disconnect
+}
+
+func newUIClient(conn *websocket.Conn) *uiClient {
+	return &uiClient{
+		conn: conn,
+		send: make(chan []byte, uiClientChanBufSize),
+	}
+}
+
+// writeLoop drains the send channel and writes each message to the WebSocket.
+// It exits when the channel is closed or a write fails.
+func (c *uiClient) writeLoop() {
+	for msg := range c.send {
+		c.conn.SetWriteDeadline(time.Now().Add(brokerWriteTimeout))
+		if err := c.conn.WriteMessage(websocket.TextMessage, msg); err != nil {
+			break
+		}
+	}
+	c.conn.Close()
+}
+
+// enqueue puts msg onto the send channel, dropping it if the buffer is full
+// (a stale message is better than blocking the broadcaster).
+func (c *uiClient) enqueue(msg []byte) {
+	select {
+	case c.send <- msg:
+	default:
+	}
+}
+
+// RobotBroker manages one robot connection and fan-out to UI clients.
+type RobotBroker struct {
+	robotConn *websocket.Conn
+	robotMu   sync.RWMutex
+
+	uiClients map[*websocket.Conn]*uiClient
+	uiMu      sync.Mutex
+
+	upgrader websocket.Upgrader
+}
+
+func NewRobotBroker() *RobotBroker {
+	return &RobotBroker{
+		uiClients: make(map[*websocket.Conn]*uiClient),
+		upgrader: websocket.Upgrader{
+			CheckOrigin: func(r *http.Request) bool { return true },
+		},
+	}
+}
+
+// broadcastUI sends msg to all connected UI clients.
+func (b *RobotBroker) broadcastUI(msg []byte) {
+	b.uiMu.Lock()
+	defer b.uiMu.Unlock()
+	for _, c := range b.uiClients {
+		c.enqueue(msg)
+	}
+}
+
+// broadcastRobotStatus sends a robot_status message to all UI clients.
+func (b *RobotBroker) broadcastRobotStatus(connected bool) {
+	msg, _ := json.Marshal(robotStatusMsg{"robot_status", connected})
+	b.broadcastUI(msg)
+}
+
+// addUIClient registers a new UI client and returns the current robot status.
+func (b *RobotBroker) addUIClient(conn *websocket.Conn) (client *uiClient, robotConnected bool) {
+	client = newUIClient(conn)
+
+	b.uiMu.Lock()
+	b.uiClients[conn] = client
+	n := len(b.uiClients)
+	b.uiMu.Unlock()
+
+	b.robotMu.RLock()
+	robotConnected = b.robotConn != nil
+	b.robotMu.RUnlock()
+
+	fmt.Printf("UI client connected (%d total)\n", n)
+	return client, robotConnected
+}
+
+// removeUIClient unregisters a UI client and closes its send channel.
+func (b *RobotBroker) removeUIClient(conn *websocket.Conn) {
+	b.uiMu.Lock()
+	client, ok := b.uiClients[conn]
+	if ok {
+		delete(b.uiClients, conn)
+	}
+	n := len(b.uiClients)
+	b.uiMu.Unlock()
+
+	if ok {
+		close(client.send)
+	}
+	fmt.Printf("UI client disconnected (%d remaining)\n", n)
+}
+
+// setRobotConn atomically replaces the active robot connection.
+// Returns the previous connection (may be nil).
+func (b *RobotBroker) setRobotConn(conn *websocket.Conn) (old *websocket.Conn) {
+	b.robotMu.Lock()
+	old = b.robotConn
+	b.robotConn = conn
+	b.robotMu.Unlock()
+	return old
+}
+
+// getRobotConn returns the current robot connection (may be nil).
+func (b *RobotBroker) getRobotConn() *websocket.Conn {
+	b.robotMu.RLock()
+	defer b.robotMu.RUnlock()
+	return b.robotConn
+}
+
+// forwardToRobot sends msg to the robot if one is connected.
+func (b *RobotBroker) forwardToRobot(msg []byte) {
+	conn := b.getRobotConn()
+	if conn == nil {
+		return
+	}
+	conn.SetWriteDeadline(time.Now().Add(brokerWriteTimeout))
+	if err := conn.WriteMessage(websocket.TextMessage, msg); err != nil {
+		fmt.Printf("Forward to robot error: %v\n", err)
+	}
+}
+
+// RobotHandler handles the WebSocket connection from the physical robot at /robot.
+func (b *RobotBroker) RobotHandler(w http.ResponseWriter, r *http.Request) {
+	conn, err := b.upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+
+	if old := b.setRobotConn(conn); old != nil {
+		old.Close()
+	}
+	fmt.Println("Robot connected")
+	b.broadcastRobotStatus(true)
+
+	for {
+		_, msg, err := conn.ReadMessage()
+		if err != nil {
+			break
+		}
+		b.broadcastUI(msg)
+	}
+
+	// Clear the robot connection only if it is still ours (not replaced by a new one).
+	b.robotMu.Lock()
+	if b.robotConn == conn {
+		b.robotConn = nil
+	}
+	b.robotMu.Unlock()
+
+	fmt.Println("Robot disconnected")
+	b.broadcastRobotStatus(false)
+}
+
+// UIHandler handles a WebSocket connection from a browser client at /ui.
+func (b *RobotBroker) UIHandler(w http.ResponseWriter, r *http.Request) {
+	conn, err := b.upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+
+	client, robotConnected := b.addUIClient(conn)
+	go client.writeLoop()
+
+	// Send current robot status to the newly connected client.
+	initialStatus, _ := json.Marshal(robotStatusMsg{"robot_status", robotConnected})
+	client.enqueue(initialStatus)
+
+	for {
+		_, msg, err := conn.ReadMessage()
+		if err != nil {
+			break
+		}
+		b.forwardToRobot(msg)
+	}
+
+	b.removeUIClient(conn)
+}
