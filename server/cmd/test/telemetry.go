@@ -5,10 +5,17 @@ import (
 	"time"
 )
 
+type Clock interface {
+	Now() time.Time
+}
+type RealClock struct{}
+func (RealClock) Now() time.Time { return time.Now() }
+
 type Telemetry struct {
 	frameCount int64 // How many frames have been sent successfully
 	dropFrameCount int64 // How many frames have been declined
 	startTime int64 // The time we started frame counting
+	Clock Clock // The current time (hack for testing)
 }
 
 type TelemetryResponse struct {
@@ -31,11 +38,12 @@ func NewTelemetry() *Telemetry {
 		frameCount: 0,
 		dropFrameCount: 0,
 		startTime: time.Now().UnixNano(),
+		Clock: RealClock{},
 	}
 }
 
 func (t *Telemetry) GetFps() int64 {
-	now := time.Now().UnixNano()
+	now := t.Clock.Now().UnixNano()
 	dT := float64(now - atomic.LoadInt64(&t.startTime)) / float64(time.Second)
 	if dT <= 0 {
 		return 0
