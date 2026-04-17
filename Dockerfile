@@ -11,11 +11,11 @@ RUN npm run build
 FROM ghcr.io/hybridgroup/opencv:4.10.0 AS go-build
 
 WORKDIR /src
-COPY server/go.mod server/go.sum ./
+COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 
-COPY server/ ./
-RUN go build -o /server .
+COPY backend/ ./
+RUN CGO_LDFLAGS="-ltbb" go build -o /server ./cmd/server
 RUN go build -o /mock_robot ./cmd/mock_robot
 
 # ── Stage 3: minimal runtime (same base as build to share libc/glibc ABI) ────
@@ -42,10 +42,7 @@ WORKDIR /app
 COPY --from=go-build /server     ./server
 COPY --from=go-build /mock_robot ./mock_robot
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
-COPY server/calibration/calib.npz ./calibration/calib.npz
-
 ENV FRONTEND_DIR=/app/frontend
-ENV CALIB_DIR=/app/calibration
 
 EXPOSE 8000
 

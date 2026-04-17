@@ -1,4 +1,4 @@
-module github.com/esp32ota/server
+module github.com/esp32ota/backend
 
 go 1.23
 

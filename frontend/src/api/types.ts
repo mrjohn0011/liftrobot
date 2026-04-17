@@ -41,6 +41,14 @@ export interface RobotState {
   distance_left_mm: number;
 }
 
+export interface CameraTelemetry {
+  camera_online: boolean;
+  camera_ip: string | null;
+  camera_fps: number;
+  client_fps: number;
+  client_dropped_frames: number;
+}
+
 export interface RobotConfig {
   ssid: string;
   pass: string;

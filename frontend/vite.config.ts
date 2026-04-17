@@ -9,6 +9,7 @@ export default defineConfig({
       '/robot':    { target: 'ws://localhost:8000', ws: true },
       '/ui':       { target: 'ws://localhost:8000', ws: true },
       '/registry': 'http://localhost:8000',
+      '/cam/stream': { target: 'ws://localhost:8000', ws: true },
     },
   },
 })
