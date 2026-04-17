@@ -198,13 +198,11 @@ func (srv *VideoServer) ViewerHandler(w http.ResponseWriter, r *http.Request) {
 				if err := conn.WriteMessage(websocket.BinaryMessage, msg.Image); err != nil {
 					return
 				}
-				if len(msg.Markers) > 0 {
-					markersData, err := json.Marshal(msg)
-					if err == nil {
-						conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
-						if err := conn.WriteMessage(websocket.TextMessage, markersData); err != nil {
-							return
-						}
+				markersData, err := json.Marshal(msg)
+				if err == nil {
+					conn.SetWriteDeadline(time.Now().Add(2 * time.Second))
+					if err := conn.WriteMessage(websocket.TextMessage, markersData); err != nil {
+						return
 					}
 				}
 			}
