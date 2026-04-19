@@ -13,6 +13,8 @@ import (
 const (
 	brokerWriteTimeout  = 2 * time.Second
 	uiClientChanBufSize = 8
+	robotPingInterval   = 10 * time.Second
+	robotPongTimeout    = 5 * time.Second
 )
 
 // robotStatusMsg is sent to UI clients when the robot connects or disconnects.
@@ -58,8 +60,9 @@ func (c *uiClient) enqueue(msg []byte) {
 
 // RobotBroker manages one robot connection and fan-out to UI clients.
 type RobotBroker struct {
-	robotConn *websocket.Conn
-	robotMu   sync.RWMutex
+	robotConn   *websocket.Conn
+	robotMu     sync.RWMutex
+	robotWriteMu sync.Mutex // gorilla: only one concurrent writer per conn
 
 	uiClients map[*websocket.Conn]*uiClient
 	uiMu      sync.Mutex
@@ -147,6 +150,8 @@ func (b *RobotBroker) forwardToRobot(msg []byte) {
 	if conn == nil {
 		return
 	}
+	b.robotWriteMu.Lock()
+	defer b.robotWriteMu.Unlock()
 	conn.SetWriteDeadline(time.Now().Add(brokerWriteTimeout))
 	if err := conn.WriteMessage(websocket.TextMessage, msg); err != nil {
 		fmt.Printf("Forward to robot error: %v\n", err)
@@ -166,6 +171,29 @@ func (b *RobotBroker) RobotHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	fmt.Println("Robot connected")
 	b.broadcastRobotStatus(true)
+
+	// Expect a pong within robotPongTimeout after each ping.
+	conn.SetPongHandler(func(string) error {
+		conn.SetReadDeadline(time.Now().Add(robotPingInterval + robotPongTimeout))
+		return nil
+	})
+	conn.SetReadDeadline(time.Now().Add(robotPingInterval + robotPongTimeout))
+
+	// Send pings on a ticker so we detect a dead connection quickly.
+	ticker := time.NewTicker(robotPingInterval)
+	defer ticker.Stop()
+	go func() {
+		for range ticker.C {
+			b.robotWriteMu.Lock()
+			conn.SetWriteDeadline(time.Now().Add(brokerWriteTimeout))
+			err := conn.WriteMessage(websocket.PingMessage, nil)
+			b.robotWriteMu.Unlock()
+			if err != nil {
+				conn.Close()
+				return
+			}
+		}
+	}()
 
 	for {
 		_, msg, err := conn.ReadMessage()
