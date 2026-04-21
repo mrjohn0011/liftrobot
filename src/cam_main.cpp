@@ -186,17 +186,24 @@ static void cameraReinit() {
 
 // ── Capture and send one frame ────────────────────────────────────────────────
 static void sendFrame() {
+    uint32_t t0 = millis();
     camera_fb_t* fb = esp_camera_fb_get();
+    uint32_t dt = millis() - t0;
+    if (dt > 200) logPrint("[Cam] fb_get took %ums", dt);
     if (!fb) {
         logPrint("[Cam] Frame capture failed (%d/%d)", camFailCount + 1, CAM_FAIL_RESET);
         if (++camFailCount >= CAM_FAIL_RESET) cameraReinit();
         return;
     }
     camFailCount = 0;
+    uint32_t t1 = millis();
     bool ok = wsClient.sendBIN(fb->buf, fb->len);
+    uint32_t dtSend = millis() - t1;
     esp_camera_fb_return(fb);
     if (!ok) {
         logPrint("[WS] Send failed (len=%d), dropping frame", fb->len);
+    } else if (dtSend > 200) {
+        logPrint("[WS] sendBIN took %ums (len=%d)", dtSend, fb->len);
     }
 }
 
@@ -222,7 +229,10 @@ void setup() {
 }
 
 void loop() {
+    uint32_t t0 = millis();
     wsClient.loop();
+    uint32_t dtLoop = millis() - t0;
+    if (dtLoop > 200) logPrint("[WS] loop() took %ums", dtLoop);
     camSettingsHandle();
 
     if (!wsConnected) return;

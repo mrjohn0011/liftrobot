@@ -24,6 +24,8 @@ func main() {
 	videoServer.StartTelemetryWorker()
 
 	robotBroker := NewRobotBroker()
+	scriptRunner := NewScriptRunner(robotBroker, videoServer)
+	robotBroker.SetScriptRunner(scriptRunner)
 	mux.HandleFunc("/robot", robotBroker.RobotHandler)
 	mux.HandleFunc("/ui", robotBroker.UIHandler)
 

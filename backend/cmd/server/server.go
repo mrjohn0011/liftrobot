@@ -11,16 +11,20 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+type frameSubscriber chan FrameMessage
+
 type VideoServer struct {
-	viewers  map[*websocket.Conn]*Viewer
-	upgrader websocket.Upgrader
-	camera   *Camera
-	mu       sync.RWMutex
+	viewers    map[*websocket.Conn]*Viewer
+	upgrader   websocket.Upgrader
+	camera     *Camera
+	mu         sync.RWMutex
+	scriptSubs map[frameSubscriber]struct{}
 }
 
 func NewVideoServer() *VideoServer {
 	return &VideoServer{
-		viewers: make(map[*websocket.Conn]*Viewer),
+		viewers:    make(map[*websocket.Conn]*Viewer),
+		scriptSubs: make(map[frameSubscriber]struct{}),
 		upgrader: websocket.Upgrader{
 			CheckOrigin: func(r *http.Request) bool { return true },
 		},
@@ -114,6 +118,30 @@ func (srv *VideoServer) Broadcast(msg FrameMessage) {
 			}
 		}
 	}
+
+	for ch := range srv.scriptSubs {
+		select {
+		case ch <- msg:
+		default:
+		}
+	}
+}
+
+// subscribeFrames Register a channel for frames
+func (srv *VideoServer) subscribeFrames() frameSubscriber {
+	ch := make(frameSubscriber, 1)
+	srv.mu.Lock()
+	srv.scriptSubs[ch] = struct{}{}
+	srv.mu.Unlock()
+	return ch
+}
+
+// unsubscribeFrames Unregister a subscriber for frames
+func (srv *VideoServer) unsubscribeFrames(ch frameSubscriber) {
+	srv.mu.Lock()
+	delete(srv.scriptSubs, ch)
+	srv.mu.Unlock()
+	close(ch)
 }
 
 func (srv *VideoServer) CameraHandler(w http.ResponseWriter, r *http.Request) {

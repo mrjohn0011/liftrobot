@@ -30,6 +30,8 @@ type uiClient struct {
 	send chan []byte // serialized JSON messages; closed on disconnect
 }
 
+type robotSubscriber chan []byte
+
 func newUIClient(conn *websocket.Conn) *uiClient {
 	return &uiClient{
 		conn: conn,
@@ -60,31 +62,91 @@ func (c *uiClient) enqueue(msg []byte) {
 
 // RobotBroker manages one robot connection and fan-out to UI clients.
 type RobotBroker struct {
-	robotConn   *websocket.Conn
-	robotMu     sync.RWMutex
+	robotConn    *websocket.Conn
+	robotMu      sync.RWMutex
 	robotWriteMu sync.Mutex // gorilla: only one concurrent writer per conn
 
 	uiClients map[*websocket.Conn]*uiClient
 	uiMu      sync.Mutex
+
+	scriptSubs map[robotSubscriber]struct{}
+	scripts *ScriptRunner
 
 	upgrader websocket.Upgrader
 }
 
 func NewRobotBroker() *RobotBroker {
 	return &RobotBroker{
-		uiClients: make(map[*websocket.Conn]*uiClient),
+		uiClients:  make(map[*websocket.Conn]*uiClient),
+		scriptSubs: make(map[robotSubscriber]struct{}),
 		upgrader: websocket.Upgrader{
 			CheckOrigin: func(r *http.Request) bool { return true },
 		},
 	}
 }
 
-// broadcastUI sends msg to all connected UI clients.
+// Register a channel for messages from the robot
+func (b *RobotBroker) subscribeRobot() robotSubscriber {
+	ch := make(robotSubscriber, 8)
+	b.uiMu.Lock()
+	b.scriptSubs[ch] = struct{}{}
+	b.uiMu.Unlock()
+	return ch
+}
+
+// Unregister a robot subscriber
+func (b *RobotBroker) unsubscribeRobot(ch robotSubscriber) {
+	b.uiMu.Lock()
+	delete(b.scriptSubs, ch)
+	b.uiMu.Unlock()
+	close(ch)
+}
+
+// Connects a script runner to the broker (used in main)
+func (b *RobotBroker) SetScriptRunner(runner *ScriptRunner) {
+	b.scripts = runner
+}
+
+// Command router. Scripts to handlers, Commands to robot
+func (b *RobotBroker) handleUIMessage(msg []byte) {
+	var envelope struct {
+		Cmd string `json:"cmd"`
+	}
+	if err := json.Unmarshal(msg, &envelope); err != nil {
+		fmt.Printf("UIHandler: failed to parse message: %v\n", err)
+		return
+	}
+
+	if envelope.Cmd == "script" {
+		if b.scripts == nil {
+			fmt.Println("UIHandler: script command received but ScriptRunner is not configured")
+			return
+		}
+		if err := b.scripts.Dispatch(msg); err != nil {
+			fmt.Printf("UIHandler: script dispatch error: %v\n", err)
+		}
+		return
+	}
+
+	if envelope.Cmd == "stop" && b.scripts != nil {
+		b.scripts.StopAll()
+	}
+
+	b.forwardToRobot(msg)
+}
+
+// broadcastUI sends msg to all connected UI clients and script subscribers.
 func (b *RobotBroker) broadcastUI(msg []byte) {
 	b.uiMu.Lock()
 	defer b.uiMu.Unlock()
 	for _, c := range b.uiClients {
 		c.enqueue(msg)
+	}
+	for ch := range b.scriptSubs {
+		select {
+		case ch <- msg:
+		default:
+		}
 	}
 }
 
@@ -234,7 +296,7 @@ func (b *RobotBroker) UIHandler(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			break
 		}
-		b.forwardToRobot(msg)
+		b.handleUIMessage(msg)
 	}
 
 	b.removeUIClient(conn)
