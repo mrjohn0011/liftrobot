@@ -153,8 +153,18 @@ func (srv *VideoServer) CameraHandler(w http.ResponseWriter, r *http.Request) {
 
 	fmt.Println("Camera connected")
 
+	rawFrames := make(chan []byte, 1)
+	defer close(rawFrames)
+
+	go func() {
+		for frame := range rawFrames {
+			markers := DetectMarkers(frame)
+			srv.Broadcast(NewFrameMessage(frame, markers))
+		}
+	}()
+
 	for {
-		conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+		conn.SetReadDeadline(time.Now().Add(15 * time.Second))
 		msgType, frame, err := conn.ReadMessage()
 		if err != nil {
 			break
@@ -185,7 +195,12 @@ func (srv *VideoServer) CameraHandler(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			atomic.AddInt64(&cam.TData.frameCount, 1)
-			srv.Broadcast(NewFrameMessage(frame, DetectMarkers(frame)))
+
+			// Drop frame if detector is still busy with the previous one.
+			select {
+			case rawFrames <- frame:
+			default:
+			}
 		}
 	}
 
