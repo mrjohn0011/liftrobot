@@ -164,6 +164,13 @@ func (s *Server) CameraHandler(w http.ResponseWriter, r *http.Request) {
 	defer conn.Close()
 
 	log.Println("Camera connected")
+	s.mu.Lock()
+	if s.camera == nil {
+		s.camera = NewCamera()
+	}
+	s.mu.Unlock()
+	s.camera.Set(true, "")
+	s.BroadcastTelemetry(false)
 
 	rawFrames := make(chan []byte, 1)
 	defer close(rawFrames)
@@ -207,12 +214,6 @@ func (s *Server) handleCameraStatus(data []byte) {
 		log.Println("Camera: status decode error:", err)
 		return
 	}
-	s.mu.Lock()
-	if s.camera == nil {
-		s.camera = NewCamera()
-	}
-	s.mu.Unlock()
-
 	s.camera.Set(true, status.Ip)
 	s.BroadcastTelemetry(false)
 }

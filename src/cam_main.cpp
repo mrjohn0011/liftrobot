@@ -41,6 +41,7 @@ static uint8_t camFailCount = 0;
 
 // ── Frame send task (Core 0) ───────────────────────────────────────────────────
 static TaskHandle_t sendTaskHandle;
+static SemaphoreHandle_t wsMutex;
 
 // ═════════════════════════════════════════════════════════════════════════════
 // WiFi
@@ -218,7 +219,9 @@ static camera_fb_t* captureFrame() {
 
 static void transmitFrame(camera_fb_t* fb) {
     uint32_t t0 = millis();
+    xSemaphoreTake(wsMutex, portMAX_DELAY);
     bool ok = ws.sendBIN(fb->buf, fb->len);
+    xSemaphoreGive(wsMutex);
 
     uint32_t sendMs = millis() - t0;
     size_t len = fb->len;
@@ -262,12 +265,15 @@ void setup() {
     wsConnect(cfg.srvDomain);
     camSettingsBegin(cfg);
 
+    wsMutex = xSemaphoreCreateMutex();
     xTaskCreatePinnedToCore(sendTask, "sendTask", 4096, nullptr, 1, &sendTaskHandle, 0);
 }
 
 void loop() {
     uint32_t t0 = millis();
+    xSemaphoreTake(wsMutex, portMAX_DELAY);
     ws.loop();
+    xSemaphoreGive(wsMutex);
     uint32_t wsLoopMs = millis() - t0;
     if (wsLoopMs > SLOW_THRESHOLD_MS) logPrint("[WS] loop() took %ums", wsLoopMs);
 
