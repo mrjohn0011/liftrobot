@@ -9,35 +9,39 @@
 #include "log.h"
 
 // ── AI-Thinker ESP32-CAM pinout ───────────────────────────────────────────────
-#define CAM_PIN_PWDN  32
+#define CAM_PIN_PWDN 32
 #define CAM_PIN_RESET -1
-#define CAM_PIN_XCLK   0
-#define CAM_PIN_SIOD  26
-#define CAM_PIN_SIOC  27
-#define CAM_PIN_D7    35
-#define CAM_PIN_D6    34
-#define CAM_PIN_D5    39
-#define CAM_PIN_D4    36
-#define CAM_PIN_D3    21
-#define CAM_PIN_D2    19
-#define CAM_PIN_D1    18
-#define CAM_PIN_D0     5
+#define CAM_PIN_XCLK 0
+#define CAM_PIN_SIOD 26
+#define CAM_PIN_SIOC 27
+#define CAM_PIN_D7 35
+#define CAM_PIN_D6 34
+#define CAM_PIN_D5 39
+#define CAM_PIN_D4 36
+#define CAM_PIN_D3 21
+#define CAM_PIN_D2 19
+#define CAM_PIN_D1 18
+#define CAM_PIN_D0 5
 #define CAM_PIN_VSYNC 25
-#define CAM_PIN_HREF  23
-#define CAM_PIN_PCLK  22
+#define CAM_PIN_HREF 23
+#define CAM_PIN_PCLK 22
 
 // ── Constants ─────────────────────────────────────────────────────────────────
-#define WIFI_TIMEOUT_MS   10000
-#define WS_RECONNECT_MS    3000
-#define CAM_FAIL_RESET        5  // consecutive capture failures before reinit
-#define SLOW_THRESHOLD_MS   200  // log warn when operation exceeds this
+#define WIFI_TIMEOUT_MS 10000
+#define WS_RECONNECT_MS 3000
+#define CAM_FAIL_RESET 5       // consecutive capture failures before reinit
+#define SLOW_THRESHOLD_MS 200  // log warn when operation exceeds this
 
 // ── State ─────────────────────────────────────────────────────────────────────
-static RobotConfig   cfg;
+static RobotConfig cfg;
 static WebSocketsClient ws;
-static bool          wsConnected = false;
-static uint32_t      lastFrameMs = 0;
-static uint8_t       camFailCount = 0;
+static bool wsConnected = false;
+static uint32_t lastFrameMs = 0;
+static uint8_t camFailCount = 0;
+
+// ── Frame send task (Core 0) ───────────────────────────────────────────────────
+static SemaphoreHandle_t wsMutex;
+static TaskHandle_t sendTaskHandle;
 
 // ═════════════════════════════════════════════════════════════════════════════
 // WiFi
@@ -66,30 +70,30 @@ static bool wifiConnect(const String& ssid, const String& pass) {
 
 static bool cameraInit() {
     camera_config_t config;
-    config.ledc_channel  = LEDC_CHANNEL_0;
-    config.ledc_timer    = LEDC_TIMER_0;
-    config.pin_d0        = CAM_PIN_D0;
-    config.pin_d1        = CAM_PIN_D1;
-    config.pin_d2        = CAM_PIN_D2;
-    config.pin_d3        = CAM_PIN_D3;
-    config.pin_d4        = CAM_PIN_D4;
-    config.pin_d5        = CAM_PIN_D5;
-    config.pin_d6        = CAM_PIN_D6;
-    config.pin_d7        = CAM_PIN_D7;
-    config.pin_xclk      = CAM_PIN_XCLK;
-    config.pin_pclk      = CAM_PIN_PCLK;
-    config.pin_vsync     = CAM_PIN_VSYNC;
-    config.pin_href      = CAM_PIN_HREF;
-    config.pin_sccb_sda  = CAM_PIN_SIOD;
-    config.pin_sccb_scl  = CAM_PIN_SIOC;
-    config.pin_pwdn      = CAM_PIN_PWDN;
-    config.pin_reset     = CAM_PIN_RESET;
-    config.xclk_freq_hz  = 20000000;
-    config.pixel_format  = PIXFORMAT_JPEG;
-    config.frame_size    = (cfg.frameSize == 0) ? FRAMESIZE_QVGA : FRAMESIZE_VGA;
-    config.jpeg_quality  = cfg.jpegQuality;
-    config.fb_count      = cfg.fbCount;
-    config.grab_mode     = CAMERA_GRAB_LATEST;
+    config.ledc_channel = LEDC_CHANNEL_0;
+    config.ledc_timer = LEDC_TIMER_0;
+    config.pin_d0 = CAM_PIN_D0;
+    config.pin_d1 = CAM_PIN_D1;
+    config.pin_d2 = CAM_PIN_D2;
+    config.pin_d3 = CAM_PIN_D3;
+    config.pin_d4 = CAM_PIN_D4;
+    config.pin_d5 = CAM_PIN_D5;
+    config.pin_d6 = CAM_PIN_D6;
+    config.pin_d7 = CAM_PIN_D7;
+    config.pin_xclk = CAM_PIN_XCLK;
+    config.pin_pclk = CAM_PIN_PCLK;
+    config.pin_vsync = CAM_PIN_VSYNC;
+    config.pin_href = CAM_PIN_HREF;
+    config.pin_sccb_sda = CAM_PIN_SIOD;
+    config.pin_sccb_scl = CAM_PIN_SIOC;
+    config.pin_pwdn = CAM_PIN_PWDN;
+    config.pin_reset = CAM_PIN_RESET;
+    config.xclk_freq_hz = 20000000;
+    config.pixel_format = PIXFORMAT_JPEG;
+    config.frame_size = (cfg.frameSize == 0) ? FRAMESIZE_QVGA : FRAMESIZE_VGA;
+    config.jpeg_quality = cfg.jpegQuality;
+    config.fb_count = cfg.fbCount;
+    config.grab_mode = CAMERA_GRAB_LATEST;
 
     if (esp_camera_init(&config) != ESP_OK) {
         logPrint("[Cam] Init failed");
@@ -99,8 +103,7 @@ static bool cameraInit() {
     sensor_t* s = esp_camera_sensor_get();
     s->set_vflip(s, 1);
 
-    logPrint("[Cam] Init OK (res=%s fb=%d q=%d)",
-             cfg.frameSize == 0 ? "QVGA" : "VGA", cfg.fbCount, cfg.jpegQuality);
+    logPrint("[Cam] Init OK (res=%s fb=%d q=%d)", cfg.frameSize == 0 ? "QVGA" : "VGA", cfg.fbCount, cfg.jpegQuality);
     return true;
 }
 
@@ -145,9 +148,9 @@ static void onWsEvent(WStype_t type, uint8_t* payload, size_t length) {
 }
 
 struct ParsedUrl {
-    String   host;
+    String host;
     uint16_t port;
-    bool     useTls;
+    bool useTls;
 };
 
 static ParsedUrl parseUrl(const String& domain) {
@@ -161,7 +164,7 @@ static ParsedUrl parseUrl(const String& domain) {
     }
     if (s.endsWith("/")) s = s.substring(0, s.length() - 1);
 
-    String   host = s;
+    String host = s;
     uint16_t port = 0;
     int colonIdx = s.indexOf(':');
     if (colonIdx > 0) {
@@ -169,7 +172,7 @@ static ParsedUrl parseUrl(const String& domain) {
         port = (uint16_t)s.substring(colonIdx + 1).toInt();
     }
 
-    bool isIp  = host.charAt(0) >= '0' && host.charAt(0) <= '9';
+    bool isIp = host.charAt(0) >= '0' && host.charAt(0) <= '9';
     bool useTls = !forceNoTls && !isIp;
     if (port == 0) port = useTls ? 443 : 80;
 
@@ -195,7 +198,7 @@ static void wsConnect(const String& domain) {
 // Frame capture and send
 // ═════════════════════════════════════════════════════════════════════════════
 
-static void sendFrame() {
+static camera_fb_t* captureFrame() {
     uint32_t t0 = millis();
     camera_fb_t* fb = esp_camera_fb_get();
     uint32_t captureMs = millis() - t0;
@@ -204,23 +207,39 @@ static void sendFrame() {
         camFailCount++;
         logPrint("[Cam] Capture failed (%d/%d)", camFailCount, CAM_FAIL_RESET);
         if (camFailCount >= CAM_FAIL_RESET) cameraReinit();
-        return;
+        return nullptr;
     }
     camFailCount = 0;
 
-    uint32_t t1 = millis();
-    bool ok = ws.sendBIN(fb->buf, fb->len);
-    uint32_t sendMs = millis() - t1;
-    size_t   len    = fb->len;
+    if (captureMs > SLOW_THRESHOLD_MS)
+        logPrint("[Cam] SLOW capture=%ums", captureMs);
 
+    return fb;
+}
+
+static void transmitFrame(camera_fb_t* fb) {
+    uint32_t t0 = millis();
+
+    xSemaphoreTake(wsMutex, portMAX_DELAY);
+    bool ok = ws.sendBIN(fb->buf, fb->len);
+    xSemaphoreGive(wsMutex);
+
+    uint32_t sendMs = millis() - t0;
+    size_t len = fb->len;
     esp_camera_fb_return(fb);
 
     if (!ok) {
         logPrint("[Cam] Send failed (len=%d)", len);
-    } else if (captureMs > SLOW_THRESHOLD_MS || sendMs > SLOW_THRESHOLD_MS) {
-        logPrint("[Cam] SLOW capture=%ums send=%ums len=%d", captureMs, sendMs, len);
-    } else {
-        logPrint("[Cam] ok capture=%ums send=%ums len=%d", captureMs, sendMs, len);
+    } else if (sendMs > SLOW_THRESHOLD_MS) {
+        logPrint("[Cam] SLOW send=%ums len=%d", sendMs, len);
+    }
+}
+
+static void sendTask(void*) {
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        camera_fb_t* fb = captureFrame();
+        if (fb) transmitFrame(fb);
     }
 }
 
@@ -246,11 +265,16 @@ void setup() {
 
     wsConnect(cfg.srvDomain);
     camSettingsBegin(cfg);
+
+    wsMutex = xSemaphoreCreateMutex();
+    xTaskCreatePinnedToCore(sendTask, "sendTask", 4096, nullptr, 1, &sendTaskHandle, 0);
 }
 
 void loop() {
     uint32_t t0 = millis();
+    xSemaphoreTake(wsMutex, portMAX_DELAY);
     ws.loop();
+    xSemaphoreGive(wsMutex);
     uint32_t wsLoopMs = millis() - t0;
     if (wsLoopMs > SLOW_THRESHOLD_MS) logPrint("[WS] loop() took %ums", wsLoopMs);
 
@@ -261,6 +285,6 @@ void loop() {
     uint32_t now = millis();
     if (now - lastFrameMs >= cfg.frameInterval) {
         lastFrameMs = now;
-        sendFrame();
+        xTaskNotifyGive(sendTaskHandle);
     }
 }
