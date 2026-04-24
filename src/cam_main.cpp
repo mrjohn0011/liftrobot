@@ -272,9 +272,10 @@ void setup() {
 
 void loop() {
     uint32_t t0 = millis();
-    xSemaphoreTake(wsMutex, portMAX_DELAY);
-    ws.loop();
-    xSemaphoreGive(wsMutex);
+    if (xSemaphoreTake(wsMutex, 0) == pdTRUE) {
+        ws.loop();
+        xSemaphoreGive(wsMutex);
+    }
     uint32_t wsLoopMs = millis() - t0;
     if (wsLoopMs > SLOW_THRESHOLD_MS) logPrint("[WS] loop() took %ums", wsLoopMs);
 
