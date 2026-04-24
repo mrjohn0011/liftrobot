@@ -1,4 +1,4 @@
-package main
+package vision
 
 import (
 	"encoding/json"
@@ -9,9 +9,7 @@ import (
 	"gocv.io/x/gocv"
 )
 
-const (
-	MarkerSizeMm = 30.9
-)
+const MarkerSizeMm = 30.9
 
 type Marker struct {
 	Id       int          `json:"id"`
@@ -21,30 +19,23 @@ type Marker struct {
 	Corners  [][2]float64 `json:"corners"`
 }
 
-type FrameMessage struct {
-	Type    string
+// Frame bundles a raw JPEG image with the markers detected in it.
+type Frame struct {
 	Image   []byte
 	Markers []Marker
 }
 
-func NewFrameMessage(image []byte, markers []Marker) FrameMessage {
-	return FrameMessage{
-		Type:    "aruco_data",
-		Image:   image,
-		Markers: markers,
-	}
-}
-
-type frameMessageJSON struct {
+type frameJSON struct {
 	Type    string   `json:"type"`
 	Markers []Marker `json:"markers"`
 }
 
-func (f FrameMessage) MarshalJSON() ([]byte, error) {
-	return json.Marshal(frameMessageJSON{Type: f.Type, Markers: f.Markers})
+// MarshalJSON emits only the metadata (type + markers), not the raw image bytes.
+func (f Frame) MarshalJSON() ([]byte, error) {
+	return json.Marshal(frameJSON{Type: "aruco_data", Markers: f.Markers})
 }
 
-type GlobalDetector struct {
+type detector struct {
 	aruco     gocv.ArucoDetector
 	clahe     gocv.CLAHE
 	camMtx    gocv.Mat
@@ -54,13 +45,13 @@ type GlobalDetector struct {
 
 var (
 	detOnce sync.Once
-	det     *GlobalDetector
+	det     *detector
 )
 
-func getGlobalDetector() *GlobalDetector {
+func getDetector() *detector {
 	detOnce.Do(func() {
-		d := &GlobalDetector{}
-		
+		d := &detector{}
+
 		params := gocv.NewArucoDetectorParameters()
 		params.SetAdaptiveThreshWinSizeMin(3)
 		params.SetAdaptiveThreshWinSizeMax(23)
@@ -71,25 +62,23 @@ func getGlobalDetector() *GlobalDetector {
 		params.SetPolygonalApproxAccuracyRate(0.05)
 		params.SetMinCornerDistanceRate(0.01)
 		params.SetErrorCorrectionRate(0.8)
-		
+
 		dictionary := gocv.GetPredefinedDictionary(gocv.ArucoDictArucoOriginal)
 		d.aruco = gocv.NewArucoDetectorWithParams(dictionary, params)
-
 		d.clahe = gocv.NewCLAHEWithParams(2.0, image.Point{X: 4, Y: 4})
-		d.camMtx, d.distCoeff = getCvCalibrationMatrix()
-		d.objPts = getObjectPoints()
-		
+		d.camMtx, d.distCoeff = buildCalibrationMatrix()
+		d.objPts = buildObjectPoints()
+
 		det = d
 	})
 	return det
 }
 
-func getCvCalibrationMatrix() (matrix gocv.Mat, distortion gocv.Mat) {
+func buildCalibrationMatrix() (gocv.Mat, gocv.Mat) {
 	mtx := gocv.NewMatWithSize(3, 3, gocv.MatTypeCV64F)
 	for i, v := range camMtx {
 		mtx.SetDoubleAt(i/3, i%3, v)
 	}
-
 	dist := gocv.NewMatWithSize(1, 5, gocv.MatTypeCV64F)
 	for i, v := range distCoeffs {
 		dist.SetDoubleAt(0, i, v)
@@ -97,16 +86,29 @@ func getCvCalibrationMatrix() (matrix gocv.Mat, distortion gocv.Mat) {
 	return mtx, dist
 }
 
-func getObjectPoints() gocv.Point3fVector {
+func buildObjectPoints() gocv.Point3fVector {
 	half := float32(MarkerSizeMm / 2.0)
-	objPoints := gocv.NewPoint3fVectorFromPoints([]gocv.Point3f{
+	return gocv.NewPoint3fVectorFromPoints([]gocv.Point3f{
 		{X: -half, Y: half, Z: 0},  // TL
 		{X: half, Y: half, Z: 0},   // TR
 		{X: half, Y: -half, Z: 0},  // BR
 		{X: -half, Y: -half, Z: 0}, // BL
 	})
-	
-	return objPoints
+}
+
+func enhanceAndDetect(d *detector, frame []byte) ([][]gocv.Point2f, []int, error) {
+	img, err := gocv.IMDecode(frame, gocv.IMReadGrayScale)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer img.Close()
+
+	enhanced := gocv.NewMat()
+	defer enhanced.Close()
+	d.clahe.Apply(img, &enhanced)
+
+	corners, ids, _ := d.aruco.DetectMarkers(enhanced)
+	return corners, ids, nil
 }
 
 func calculatePose(objPoints gocv.Point3fVector, imgPoints gocv.Point2fVector, mtx, dist gocv.Mat) (dx, distance, yaw float64, ok bool) {
@@ -122,45 +124,18 @@ func calculatePose(objPoints gocv.Point3fVector, imgPoints gocv.Point2fVector, m
 	tx := tvec.GetDoubleAt(0, 0)
 	ty := tvec.GetDoubleAt(1, 0)
 	tz := tvec.GetDoubleAt(2, 0)
-
 	dx = tx
 	distance = math.Sqrt(tx*tx + ty*ty + tz*tz)
 
 	rmat := gocv.NewMat()
 	defer rmat.Close()
 	gocv.Rodrigues(rvec, &rmat)
-	
-	mx := rmat.GetDoubleAt(0, 0)
-	mz := rmat.GetDoubleAt(2, 0)
-	yaw = math.Atan2(mz, mx) * (180 / math.Pi)
-	
+	yaw = math.Atan2(rmat.GetDoubleAt(2, 0), rmat.GetDoubleAt(0, 0)) * (180 / math.Pi)
+
 	return dx, distance, yaw, true
 }
 
-func enhanceAndDetect(d *GlobalDetector, frame []byte) (corners [][]gocv.Point2f, ids []int, err error) {
-	img, decErr := gocv.IMDecode(frame, gocv.IMReadGrayScale)
-	if decErr != nil {
-		return nil, nil, decErr
-	}
-	defer img.Close()
-
-	enhanced := gocv.NewMat()
-	defer enhanced.Close()
-	d.clahe.Apply(img, &enhanced)
-
-	detectedCorners, detectedIds, _ := d.aruco.DetectMarkers(enhanced)
-	return detectedCorners, detectedIds, nil
-}
-
-func cornersToFloat64(pts []gocv.Point2f) [][2]float64 {
-	result := make([][2]float64, len(pts))
-	for i, p := range pts {
-		result[i] = [2]float64{float64(p.X), float64(p.Y)}
-	}
-	return result
-}
-
-func markerFromCorners(id int, pts []gocv.Point2f, d *GlobalDetector) (Marker, bool) {
+func markerFromCorners(id int, pts []gocv.Point2f, d *detector) (Marker, bool) {
 	imgPoints := gocv.NewPoint2fVectorFromPoints(pts)
 	defer imgPoints.Close()
 
@@ -168,18 +143,23 @@ func markerFromCorners(id int, pts []gocv.Point2f, d *GlobalDetector) (Marker, b
 	if !ok {
 		return Marker{}, false
 	}
+	result := make([][2]float64, len(pts))
+	for i, p := range pts {
+		result[i] = [2]float64{float64(p.X), float64(p.Y)}
+	}
 	return Marker{
 		Id:       id,
 		Distance: math.Round(distance),
 		Dx:       math.Round(dx),
 		Angle:    math.Round(yaw),
-		Corners:  cornersToFloat64(pts),
+		Corners:  result,
 	}, true
 }
 
+// DetectMarkers decodes a JPEG frame, runs ArUco detection, and returns all
+// found markers with their 3D pose. IDs outside [1,10] are filtered out.
 func DetectMarkers(frame []byte) []Marker {
-	d := getGlobalDetector()
-
+	d := getDetector()
 	corners, ids, err := enhanceAndDetect(d, frame)
 	if err != nil {
 		return nil

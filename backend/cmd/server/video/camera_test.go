@@ -1,4 +1,4 @@
-package main
+package video
 
 import (
 	"sync"
@@ -35,25 +35,24 @@ func TestCamera_CollectTelemetry(t *testing.T) {
 	base := time.Date(2022, 5, 1, 12, 0, 0, 0, time.UTC)
 	c := NewCamera()
 	c.Set(true, "10.0.0.1")
-	c.TData.Clock = MockClock{now: base}
+	c.TData.Clock = mockClock{now: base}
 	atomic.StoreInt64(&c.TData.startTime, base.Add(-2*time.Second).UnixNano())
 	atomic.StoreInt64(&c.TData.frameCount, 20)
 
-	resp := NewTelemetryResponse()
-	c.CollectTelemetry(resp)
+	snap := newTelemetrySnapshot()
+	c.collectTelemetry(snap)
 
-	if !resp.CameraOnline {
+	if !snap.CameraOnline {
 		t.Error("expected CameraOnline=true")
 	}
-	if resp.CameraIp != "10.0.0.1" {
-		t.Errorf("expected CameraIp=10.0.0.1, got %q", resp.CameraIp)
+	if snap.CameraIp != "10.0.0.1" {
+		t.Errorf("expected CameraIp=10.0.0.1, got %q", snap.CameraIp)
 	}
-	if resp.CameraFps != 10 {
-		t.Errorf("expected CameraFps=10, got %d", resp.CameraFps)
+	if snap.CameraFps != 10 {
+		t.Errorf("expected CameraFps=10, got %d", snap.CameraFps)
 	}
 }
 
-// Camera.Set and CollectTelemetry must not race under concurrent access.
 func TestCamera_ConcurrentSetAndCollect(t *testing.T) {
 	c := NewCamera()
 	var wg sync.WaitGroup
@@ -65,8 +64,7 @@ func TestCamera_ConcurrentSetAndCollect(t *testing.T) {
 		}()
 		go func() {
 			defer wg.Done()
-			resp := NewTelemetryResponse()
-			c.CollectTelemetry(resp)
+			c.collectTelemetry(newTelemetrySnapshot())
 		}()
 	}
 	wg.Wait()

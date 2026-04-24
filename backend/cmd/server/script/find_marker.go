@@ -1,10 +1,13 @@
-package main
+package script
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"math"
+
+	"github.com/esp32ota/backend/cmd/server/vision"
 )
 
 // FindMarkerScript scans with the servo camera at 0°, 90°, 180°.
@@ -19,12 +22,12 @@ type findMarkerParams struct {
 }
 
 const (
-	findMarkerCenterThresholdMm = 10 // stop when |dx| drops below this (accounts for braking lag)
-	findMarkerTurnSpeed         = 30
-	findMarkerTurnTimeoutMs     = 2000
+	centerThresholdMm = 10 // stop when |dx| drops below this (accounts for braking lag)
+	turnSpeed         = 30
+	turnTimeoutMs     = 2000
 )
 
-func (s *FindMarkerScript) Run(ctx context.Context, cmd ScriptCmd, deps ScriptDeps) error {
+func (s *FindMarkerScript) Run(ctx context.Context, cmd Cmd, deps Deps) error {
 	var params findMarkerParams
 	if err := json.Unmarshal(cmd.RawParams, &params); err != nil {
 		return fmt.Errorf("find_marker: bad params: %w", err)
@@ -33,7 +36,7 @@ func (s *FindMarkerScript) Run(ctx context.Context, cmd ScriptCmd, deps ScriptDe
 		return fmt.Errorf("find_marker: marker_id is required")
 	}
 
-	fmt.Printf("find_marker: searching for marker %d\n", params.MarkerID)
+	log.Printf("find_marker: searching for marker %d", params.MarkerID)
 
 	turnCmd, found, err := scanForMarker(ctx, deps, params.MarkerID)
 	if err != nil {
@@ -48,28 +51,27 @@ func (s *FindMarkerScript) Run(ctx context.Context, cmd ScriptCmd, deps ScriptDe
 
 // scanForMarker sweeps the servo across 0°, 90°, 180° looking for the marker.
 // Returns the turn direction to center the robot body, and true if found.
-func scanForMarker(ctx context.Context, deps ScriptDeps, markerID int) (turnCmd string, found bool, err error) {
-	for _, servoAngle := range []int{0, 90, 180} {
-		marker, seen, err := lookAtAngle(ctx, deps, markerID, servoAngle)
+func scanForMarker(ctx context.Context, deps Deps, markerID int) (turnCmd string, found bool, err error) {
+	for _, angle := range []int{0, 90, 180} {
+		marker, seen, err := lookAtAngle(ctx, deps, markerID, angle)
 		if err != nil {
 			return "", false, err
 		}
 		if !seen {
 			continue
 		}
-
-		turnCmd := getSideByAngle(servoAngle, marker.Dx)
-		fmt.Printf("find_marker: marker %d found at servo=%d°, dx=%.0fmm, will turn %s\n",
-			markerID, servoAngle, marker.Dx, turnCmd)
-		return turnCmd, true, nil
+		dir := turnDirectionForAngle(angle, marker.Dx)
+		log.Printf("find_marker: marker %d found at servo=%d°, dx=%.0fmm, will turn %s",
+			markerID, angle, marker.Dx, dir)
+		return dir, true, nil
 	}
 	return "", false, nil
 }
 
-// getSideByAngle determines which direction to turn the robot body
-// based on the servo angle at which the marker was found.
-func getSideByAngle(servoAngle int, dx float64) string {
-	switch servoAngle {
+// turnDirectionForAngle determines which way to turn the robot body based on
+// the servo angle at which the marker was spotted.
+func turnDirectionForAngle(angle int, dx float64) string {
+	switch angle {
 	case 0:
 		return "left"
 	case 180:
@@ -82,19 +84,19 @@ func getSideByAngle(servoAngle int, dx float64) string {
 	}
 }
 
-// lookAtAngle points the servo to the given angle and reads one camera frame.
-// Returns the marker and true if it is visible.
-func lookAtAngle(ctx context.Context, deps ScriptDeps, markerID, angle int) (Marker, bool, error) {
+// lookAtAngle points the servo to angle and reads one camera frame.
+// Returns the target marker and true if it is visible.
+func lookAtAngle(ctx context.Context, deps Deps, markerID, angle int) (vision.Marker, bool, error) {
 	if err := deps.SendRobotCmd(map[string]any{"cmd": "servo", "angle": angle}); err != nil {
-		return Marker{}, false, fmt.Errorf("find_marker: set servo to %d°: %w", angle, err)
+		return vision.Marker{}, false, fmt.Errorf("find_marker: set servo to %d°: %w", angle, err)
 	}
 	if _, err := deps.WaitRobotStatus(ctx, isIdle); err != nil {
-		return Marker{}, false, fmt.Errorf("find_marker: waiting for idle after servo: %w", err)
+		return vision.Marker{}, false, fmt.Errorf("find_marker: waiting for idle after servo: %w", err)
 	}
 
-	frame, err := deps.WaitFrameMessage(ctx)
+	frame, err := deps.WaitFrame(ctx)
 	if err != nil {
-		return Marker{}, false, fmt.Errorf("find_marker: waiting for frame: %w", err)
+		return vision.Marker{}, false, fmt.Errorf("find_marker: waiting for frame: %w", err)
 	}
 
 	for _, m := range frame.Markers {
@@ -102,13 +104,12 @@ func lookAtAngle(ctx context.Context, deps ScriptDeps, markerID, angle int) (Mar
 			return m, true, nil
 		}
 	}
-	return Marker{}, false, nil
+	return vision.Marker{}, false, nil
 }
 
 // rotateToCenter resets the servo to 90°, starts rotating the robot body,
 // and sends stop as soon as the marker is centered in the frame.
-func rotateToCenter(ctx context.Context, deps ScriptDeps, markerID int, turnCmd string) error {
-	// Reset camera to face forward before rotating the body.
+func rotateToCenter(ctx context.Context, deps Deps, markerID int, turnCmd string) error {
 	if err := deps.SendRobotCmd(map[string]any{"cmd": "servo", "angle": 90}); err != nil {
 		return fmt.Errorf("find_marker: reset servo: %w", err)
 	}
@@ -118,16 +119,14 @@ func rotateToCenter(ctx context.Context, deps ScriptDeps, markerID int, turnCmd 
 
 	if err := deps.SendRobotCmd(map[string]any{
 		"cmd":     turnCmd,
-		"speed":   findMarkerTurnSpeed,
-		"timeout": findMarkerTurnTimeoutMs,
+		"speed":   turnSpeed,
+		"timeout": turnTimeoutMs,
 	}); err != nil {
 		return fmt.Errorf("find_marker: send turn: %w", err)
 	}
 
-	// Watch frames and stop as soon as the marker is close to center.
-	// We send stop slightly early to compensate for braking distance.
 	for {
-		frame, err := deps.WaitFrameMessage(ctx)
+		frame, err := deps.WaitFrame(ctx)
 		if err != nil {
 			_ = deps.SendRobotCmd(map[string]any{"cmd": "stop"})
 			return fmt.Errorf("find_marker: center: %w", err)
@@ -137,11 +136,11 @@ func rotateToCenter(ctx context.Context, deps ScriptDeps, markerID int, turnCmd 
 			if m.Id != markerID {
 				continue
 			}
-			if math.Abs(m.Dx) < findMarkerCenterThresholdMm {
+			if math.Abs(m.Dx) < centerThresholdMm {
 				if err := deps.SendRobotCmd(map[string]any{"cmd": "stop"}); err != nil {
 					return fmt.Errorf("find_marker: send stop: %w", err)
 				}
-				fmt.Printf("find_marker: marker %d centered (dx=%.0fmm, distance=%.0fmm)\n",
+				log.Printf("find_marker: marker %d centered (dx=%.0fmm, distance=%.0fmm)",
 					markerID, m.Dx, m.Distance)
 				return nil
 			}

@@ -1,4 +1,4 @@
-package main
+package broker
 
 import (
 	"encoding/json"
@@ -12,7 +12,6 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-// dialTestServer upgrades an httptest.Server URL to a WebSocket connection.
 func dialTestServer(t *testing.T, srv *httptest.Server, path string) *websocket.Conn {
 	t.Helper()
 	url := "ws" + strings.TrimPrefix(srv.URL, "http") + path
@@ -58,7 +57,6 @@ func TestRobotBroker_BroadcastRobotStatus_Connected(t *testing.T) {
 		t.Error("expected initial status connected=false (no robot yet)")
 	}
 
-	// Now broadcast a connected=true status.
 	b.broadcastRobotStatus(true)
 
 	ui.SetReadDeadline(time.Now().Add(time.Second))
@@ -82,19 +80,18 @@ func TestRobotBroker_UIHandler_ReceivesInitialRobotStatus(t *testing.T) {
 	b := NewRobotBroker()
 
 	// Simulate a robot already connected by setting a dummy conn pointer.
-	// We use a separate httptest server just to get a valid *websocket.Conn.
 	dummyMux := http.NewServeMux()
 	dummyMux.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
 		upgrader := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
 		conn, _ := upgrader.Upgrade(w, r, nil)
-		// Hold the connection open so it stays valid.
 		time.Sleep(200 * time.Millisecond)
 		conn.Close()
 	})
 	dummySrv := httptest.NewServer(dummyMux)
 	defer dummySrv.Close()
 
-	dummyConn, _, err := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(dummySrv.URL, "http")+"/ws", nil)
+	dummyConn, _, err := websocket.DefaultDialer.Dial(
+		"ws"+strings.TrimPrefix(dummySrv.URL, "http")+"/ws", nil)
 	if err != nil {
 		t.Fatalf("dummy dial: %v", err)
 	}
@@ -138,14 +135,12 @@ func TestRobotBroker_RobotHandler_BroadcastsToUI(t *testing.T) {
 	ui := dialTestServer(t, srv, "/ui")
 	defer ui.Close()
 
-	// Drain initial robot_status (connected=false).
 	ui.SetReadDeadline(time.Now().Add(time.Second))
-	ui.ReadMessage()
+	ui.ReadMessage() // drain initial robot_status=false
 
 	robot := dialTestServer(t, srv, "/robot")
 	defer robot.Close()
 
-	// UI should receive robot_status connected=true.
 	ui.SetReadDeadline(time.Now().Add(time.Second))
 	_, raw, err := ui.ReadMessage()
 	if err != nil {
@@ -157,7 +152,6 @@ func TestRobotBroker_RobotHandler_BroadcastsToUI(t *testing.T) {
 		t.Error("expected connected=true after robot connects")
 	}
 
-	// Robot sends a telemetry message; UI must receive it.
 	payload := `{"type":"state","speed":50}`
 	robot.WriteMessage(websocket.TextMessage, []byte(payload))
 
@@ -188,8 +182,8 @@ func TestRobotBroker_UIHandler_ForwardsToRobot(t *testing.T) {
 
 	// Drain initial statuses.
 	ui.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
-	ui.ReadMessage() // initial robot_status=false or true
-	ui.ReadMessage() // possible second status after robot connects (race)
+	ui.ReadMessage()
+	ui.ReadMessage()
 
 	cmd := `{"cmd":"forward","speed":100}`
 	ui.WriteMessage(websocket.TextMessage, []byte(cmd))
@@ -229,8 +223,8 @@ func TestRobotBroker_RobotHandler_DisconnectBroadcastsOffline(t *testing.T) {
 		t.Error("expected connected=true when robot connects")
 	}
 
-	// Disconnect the robot cleanly.
-	robot.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""))
+	robot.WriteMessage(websocket.CloseMessage,
+		websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""))
 	robot.Close()
 
 	ui.SetReadDeadline(time.Now().Add(time.Second))
@@ -245,7 +239,6 @@ func TestRobotBroker_RobotHandler_DisconnectBroadcastsOffline(t *testing.T) {
 	}
 }
 
-// broadcastUI must not race under concurrent sends and client removals.
 func TestRobotBroker_BroadcastUI_Concurrent(t *testing.T) {
 	b := NewRobotBroker()
 
@@ -258,9 +251,8 @@ func TestRobotBroker_BroadcastUI_Concurrent(t *testing.T) {
 	clients := make([]*websocket.Conn, numClients)
 	for i := range clients {
 		clients[i] = dialTestServer(t, srv, "/ui")
-		// Drain initial status.
 		clients[i].SetReadDeadline(time.Now().Add(500 * time.Millisecond))
-		clients[i].ReadMessage()
+		clients[i].ReadMessage() // drain initial status
 	}
 
 	var wg sync.WaitGroup
