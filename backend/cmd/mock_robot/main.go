@@ -140,7 +140,7 @@ func applyCommand(s *state, msg map[string]interface{}, sendState func()) (bool,
 		}
 		s.ServoAngle = clamp(int(toFloat64(angleVal)), 0, 180)
 		s.Action = "servo"
-		s.scheduleTimeout(200, sendState)
+		s.scheduleTimeout(10000, sendState)
 	default:
 		return false, fmt.Sprintf("Unknown command: %s", cmd)
 	}

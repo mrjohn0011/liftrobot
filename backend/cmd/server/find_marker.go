@@ -19,7 +19,7 @@ type findMarkerParams struct {
 }
 
 const (
-	findMarkerCenterThresholdMm = 50 // stop when |dx| drops below this (accounts for braking lag)
+	findMarkerCenterThresholdMm = 10 // stop when |dx| drops below this (accounts for braking lag)
 	findMarkerTurnSpeed         = 30
 	findMarkerTurnTimeoutMs     = 2000
 )
