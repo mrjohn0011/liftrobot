@@ -149,7 +149,7 @@ func applyCommand(s *state, msg map[string]interface{}, sendState func()) (bool,
 
 func main() {
 	host := flag.String("host", "localhost", "server host")
-	port := flag.Int("port", 80, "server port")
+	port := flag.Int("port", 8000, "server port")
 	flag.Parse()
 
 	url := fmt.Sprintf("ws://%s:%d/robot", *host, *port)
