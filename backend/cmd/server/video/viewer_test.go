@@ -49,7 +49,7 @@ func TestViewer_SendTelemetry_NonBlocking(t *testing.T) {
 
 	select {
 	case <-done:
-	case <-time.After(time.Second):
+	case <-time.After(5 * time.Millisecond):
 		t.Error("SendTelemetry blocked on full channel")
 	}
 }
