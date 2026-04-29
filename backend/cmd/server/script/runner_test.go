@@ -83,7 +83,7 @@ func (f *fakeDeps) WaitFrame(ctx context.Context) (vision.Frame, error) {
 // newRunnerWithDeps builds a Runner backed by fake deps.
 func newRunnerWithDeps(d ScriptDeps) *Runner {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Runner{deps: d, ctx: ctx, cancel: cancel}
+	return &Runner{deps: d, ctx: ctx, cancel: cancel, onScriptChange: func(string) {}}
 }
 
 // runFindMarker runs FindMarkerScript synchronously using runner's context.

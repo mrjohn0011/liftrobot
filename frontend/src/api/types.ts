@@ -41,6 +41,10 @@ export interface RobotState {
   distance_left_mm: number;
 }
 
+export interface ScriptState {
+  script: string | null;
+}
+
 export interface CameraTelemetry {
   camera_online: boolean;
   camera_ip: string | null;

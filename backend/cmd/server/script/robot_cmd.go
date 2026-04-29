@@ -1,10 +1,11 @@
 package script
 
 // RobotCmd is a robot command message sent over WebSocket.
-// Fields are omitted from JSON when zero so the wire format stays minimal.
+// Angle has no omitempty — 0° is a valid servo position.
+// Speed and Timeout are zero for commands that don't need them.
 type RobotCmd struct {
 	Cmd     string `json:"cmd"`
-	Angle   int    `json:"angle,omitempty"`
+	Angle   int    `json:"angle"`
 	Speed   int    `json:"speed,omitempty"`
 	Timeout int    `json:"timeout,omitempty"`
 }

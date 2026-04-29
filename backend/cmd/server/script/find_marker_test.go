@@ -41,7 +41,7 @@ func TestRun_MissingMarkerID(t *testing.T) {
 	}
 }
 
-// Marker not found at any servo angle — Run returns an error.
+// Marker not found at any servo angle — Run returns an error and resets servo to 90°.
 func TestRun_MarkerNotFoundAnywhere(t *testing.T) {
 	d := newFakeDeps()
 	// Three angles × (idle + lookRetries+1 empty frames)
@@ -55,6 +55,13 @@ func TestRun_MarkerNotFoundAnywhere(t *testing.T) {
 	err := runScript(d, 3)
 	if err == nil {
 		t.Fatal("expected error when marker not found, got nil")
+	}
+
+	d.mu.Lock()
+	last := d.sentCmds[len(d.sentCmds)-1]
+	d.mu.Unlock()
+	if last.Cmd != "servo" || last.Angle != 90 {
+		t.Errorf("expected last cmd to reset servo to 90°, got %+v", last)
 	}
 }
 
@@ -393,6 +400,49 @@ func TestRotateToCenter_Overshoot_StopAndWaitFails(t *testing.T) {
 	err := rotateToCenter(ctx, d, 3, "right")
 	if err == nil {
 		t.Fatal("expected error when robot disconnects during overshoot stop, got nil")
+	}
+}
+
+// --- SendRobotCmd wire format ---
+
+// Full happy-path run: verify the exact sequence and parameters of every RobotCmd sent.
+func TestRun_SendsCorrectCommands(t *testing.T) {
+	d := newFakeDeps()
+	// scanForMarker: angle 0 → no marker, angle 90 → found dx=50
+	d.robotMsgs <- idle()
+	for i := 0; i <= lookRetries; i++ {
+		d.frames <- emptyFrame()
+	}
+	d.robotMsgs <- idle()
+	d.frames <- frameWith(3, 50)
+	// rotateToCenter: servo reset → idle, turn right, one centered frame, stop → idle
+	d.robotMsgs <- idle()
+	d.frames <- frameWith(3, 5)
+	d.robotMsgs <- idle()
+
+	if err := runScript(d, 3); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	want := []RobotCmd{
+		{Cmd: "servo", Angle: 0},
+		{Cmd: "servo", Angle: 90},
+		{Cmd: "servo", Angle: 90},
+		{Cmd: "right", Speed: turnSpeed, Timeout: turnTimeoutMs},
+		{Cmd: "stop"},
+	}
+
+	d.mu.Lock()
+	got := d.sentCmds
+	d.mu.Unlock()
+
+	if len(got) != len(want) {
+		t.Fatalf("expected %d commands, got %d: %+v", len(want), len(got), got)
+	}
+	for i, w := range want {
+		if got[i] != w {
+			t.Errorf("cmd[%d]: expected %+v, got %+v", i, w, got[i])
+		}
 	}
 }
 

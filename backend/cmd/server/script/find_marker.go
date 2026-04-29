@@ -45,6 +45,7 @@ func (s *FindMarkerScript) Run(ctx context.Context, raw json.RawMessage, deps Sc
 		return err
 	}
 	if !found {
+		_ = deps.SendRobotCmd(RobotCmd{Cmd: "servo", Angle: 90})
 		return fmt.Errorf("find_marker: marker %d not found in field of view", params.MarkerID)
 	}
 

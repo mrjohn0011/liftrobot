@@ -37,15 +37,31 @@ var registry = map[string]Script{
 
 // Runner dispatches script commands and manages their lifecycle.
 type Runner struct {
-	deps   ScriptDeps
-	mu     sync.Mutex
-	ctx    context.Context
-	cancel context.CancelFunc
+	deps            ScriptDeps
+	mu              sync.Mutex
+	ctx             context.Context
+	cancel          context.CancelFunc
+	onScriptChange  func(name string) // called with "" when no script is running
 }
 
 func NewRunner(b *broker.RobotBroker, v *video.Server) *Runner {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Runner{deps: deps{b: b, v: v}, ctx: ctx, cancel: cancel}
+	r := &Runner{deps: deps{b: b, v: v}, ctx: ctx, cancel: cancel}
+	r.onScriptChange = func(name string) {
+		msg, _ := json.Marshal(struct {
+			Type   string  `json:"type"`
+			Script *string `json:"script"`
+		}{"script_state", nullableString(name)})
+		b.BroadcastUI(msg)
+	}
+	return r
+}
+
+func nullableString(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 // Dispatch parses a script command and launches the script in a goroutine.
@@ -86,11 +102,15 @@ func (r *Runner) StopAll() {
 	defer r.mu.Unlock()
 	r.cancel()
 	r.ctx, r.cancel = context.WithCancel(context.Background())
+	r.onScriptChange("")
 }
 
 func (r *Runner) run(ctx context.Context, name string, script Script, params json.RawMessage) {
 	ctx, cancel := context.WithTimeout(ctx, scriptTimeout)
 	defer cancel()
+
+	r.onScriptChange(name)
+	defer r.onScriptChange("")
 
 	if err := script.Run(ctx, params, r.deps); err != nil {
 		log.Printf("script %q finished with error: %v", name, err)
