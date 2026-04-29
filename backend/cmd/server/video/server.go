@@ -8,8 +8,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/esp32ota/backend/cmd/server/vision"
 	"github.com/gorilla/websocket"
+	"github.com/mrjohn0011/liftrobot/cmd/server/vision"
 )
 
 const (
@@ -38,6 +38,12 @@ func NewServer() *Server {
 			CheckOrigin: func(r *http.Request) bool { return true },
 		},
 	}
+}
+
+// IsCameraConnected reports whether a camera WebSocket is currently registered.
+func (s *Server) IsCameraConnected() bool {
+	c := s.getCamera()
+	return c != nil && c.IsOnline()
 }
 
 func (s *Server) getCamera() *Camera {

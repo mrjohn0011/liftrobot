@@ -113,6 +113,11 @@ func (b *RobotBroker) UnsubscribeRobot(ch MessageSubscriber) {
 	close(ch)
 }
 
+// IsRobotConnected reports whether a robot WebSocket is currently registered.
+func (b *RobotBroker) IsRobotConnected() bool {
+	return b.getRobotConn() != nil
+}
+
 // SendToRobot writes msg to the robot if one is connected.
 func (b *RobotBroker) SendToRobot(msg []byte) {
 	conn := b.getRobotConn()

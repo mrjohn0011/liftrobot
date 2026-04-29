@@ -3,7 +3,7 @@ package video
 import (
 	"encoding/json"
 
-	"github.com/esp32ota/backend/cmd/server/vision"
+	"github.com/mrjohn0011/liftrobot/cmd/server/vision"
 )
 
 // Viewer represents a single browser WebSocket connection receiving the stream.

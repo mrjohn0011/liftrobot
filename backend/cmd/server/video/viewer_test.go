@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/esp32ota/backend/cmd/server/vision"
+	"github.com/mrjohn0011/liftrobot/cmd/server/vision"
 )
 
 func TestViewer_SendTelemetry_EnqueuesJSON(t *testing.T) {

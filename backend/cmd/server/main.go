@@ -8,9 +8,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/esp32ota/backend/cmd/server/broker"
-	"github.com/esp32ota/backend/cmd/server/script"
-	"github.com/esp32ota/backend/cmd/server/video"
+	"github.com/mrjohn0011/liftrobot/cmd/server/broker"
+	"github.com/mrjohn0011/liftrobot/cmd/server/script"
+	"github.com/mrjohn0011/liftrobot/cmd/server/video"
 )
 
 func main() {

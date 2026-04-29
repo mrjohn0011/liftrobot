@@ -21,6 +21,12 @@ func (c *Camera) Set(connected bool, ip string) {
 	c.mu.Unlock()
 }
 
+func (c *Camera) IsOnline() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.Connected
+}
+
 func (c *Camera) collectTelemetry(snap *TelemetrySnapshot) {
 	c.mu.RLock()
 	snap.CameraIp = c.Ip

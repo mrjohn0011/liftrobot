@@ -1,4 +1,4 @@
-module github.com/esp32ota/backend
+module github.com/mrjohn0011/liftrobot
 
 go 1.23
 
