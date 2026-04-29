@@ -7,16 +7,18 @@ type Props = {
     max?: number;
     name?: string;
     value?: string;
+    disabled?: boolean;
     onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
     placeholder?: string;
 }
 
-const FormInput: React.FC<Props> = ({ label, name, type = 'text', min, max, value, onChange, placeholder }) => (
+const FormInput: React.FC<Props> = ({ label, disabled = false, name, type = 'text', min, max, value, onChange, placeholder }) => (
     <label htmlFor={name} className="flex flex-col gap-1 text-sm text-gray-300">
         {label}
         <input
             id={name}
             name={name}
+            disabled={disabled}
             type={type}
             min={min}
             max={max}

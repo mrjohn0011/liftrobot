@@ -13,7 +13,7 @@ const ScriptControls: React.FC = () => {
     return (
         <div className="flex flex-col gap-2">
             <Heading level={2}>Скрипты</Heading>
-            <FormInput type='number' min={1} max={100} label="ID маркера" value={markerId} onChange={(e) => setMarkerId(e.target.value)} />
+            <FormInput type='number' min={1} max={100} label="ID маркера" value={markerId} onChange={(e) => setMarkerId(e.target.value)} disabled={busy} />
             <div className='flex sm:flex-col xl:flex-row gap-2'>
                 <ActionButton
                     label="Поиск"
