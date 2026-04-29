@@ -22,9 +22,11 @@ type findMarkerParams struct {
 }
 
 const (
-	centerThresholdMm = 10 // stop when |dx| drops below this (accounts for braking lag)
-	turnSpeed         = 30
-	turnTimeoutMs     = 2000
+	centerThresholdMm  = 10 // stop when |dx| drops below this
+	overshootThreshold = 15 // reverse direction when dx grows by more than this vs previous reading
+	lookRetries        = 2  // extra frames to try if marker not found after servo settles
+	turnSpeed          = 30
+	turnTimeoutMs      = 2000
 )
 
 func (s *FindMarkerScript) Run(ctx context.Context, raw json.RawMessage, deps ScriptDeps) error {
@@ -85,6 +87,7 @@ func turnDirectionForAngle(angle int, dx float64) string {
 }
 
 // lookAtAngle points the servo to angle and reads one camera frame.
+// Retries up to lookRetries extra frames to handle motion blur or stale frames.
 // Returns the target marker and true if it is visible.
 func lookAtAngle(ctx context.Context, deps ScriptDeps, markerID, angle int) (vision.Marker, bool, error) {
 	if err := deps.SendRobotCmd(RobotCmd{Cmd: "servo", Angle: angle}); err != nil {
@@ -94,21 +97,48 @@ func lookAtAngle(ctx context.Context, deps ScriptDeps, markerID, angle int) (vis
 		return vision.Marker{}, false, fmt.Errorf("find_marker: waiting for idle after servo: %w", err)
 	}
 
-	frame, err := deps.WaitFrame(ctx)
-	if err != nil {
-		return vision.Marker{}, false, fmt.Errorf("find_marker: waiting for frame: %w", err)
-	}
-
-	for _, m := range frame.Markers {
-		if m.Id == markerID {
+	for attempt := 0; attempt <= lookRetries; attempt++ {
+		frame, err := deps.WaitFrame(ctx)
+		if err != nil {
+			return vision.Marker{}, false, fmt.Errorf("find_marker: waiting for frame: %w", err)
+		}
+		if m, found := findMarkerInFrame(frame, markerID); found {
 			return m, true, nil
 		}
 	}
 	return vision.Marker{}, false, nil
 }
 
+// stopAndWait sends stop and blocks until the robot reports idle.
+func stopAndWait(ctx context.Context, deps ScriptDeps) error {
+	if err := deps.SendRobotCmd(RobotCmd{Cmd: "stop"}); err != nil {
+		return fmt.Errorf("find_marker: stop: %w", err)
+	}
+	if _, err := deps.WaitRobotStatus(ctx, isIdle); err != nil {
+		return fmt.Errorf("find_marker: waiting for idle after stop: %w", err)
+	}
+	return nil
+}
+
+// startTurn sends a turn command in the given direction.
+func startTurn(deps ScriptDeps, dir string) error {
+	if err := deps.SendRobotCmd(RobotCmd{Cmd: dir, Speed: turnSpeed, Timeout: turnTimeoutMs}); err != nil {
+		return fmt.Errorf("find_marker: send turn %s: %w", dir, err)
+	}
+	return nil
+}
+
+// opposite returns the opposite horizontal direction.
+func opposite(dir string) string {
+	if dir == "left" {
+		return "right"
+	}
+	return "left"
+}
+
 // rotateToCenter resets the servo to 90°, starts rotating the robot body,
 // and sends stop as soon as the marker is centered in the frame.
+// Reverses direction if dx starts growing — the robot overshot the center.
 func rotateToCenter(ctx context.Context, deps ScriptDeps, markerID int, dir string) error {
 	if err := deps.SendRobotCmd(RobotCmd{Cmd: "servo", Angle: 90}); err != nil {
 		return fmt.Errorf("find_marker: reset servo: %w", err)
@@ -117,31 +147,60 @@ func rotateToCenter(ctx context.Context, deps ScriptDeps, markerID int, dir stri
 		return fmt.Errorf("find_marker: waiting for idle after servo reset: %w", err)
 	}
 
-	if err := deps.SendRobotCmd(RobotCmd{Cmd: dir, Speed: turnSpeed, Timeout: turnTimeoutMs}); err != nil {
-		return fmt.Errorf("find_marker: send turn: %w", err)
+	if err := startTurn(deps, dir); err != nil {
+		return err
 	}
+
+	prevAbsDx := math.MaxFloat64
 
 	for {
 		frame, err := deps.WaitFrame(ctx)
 		if err != nil {
-			_ = deps.SendRobotCmd(RobotCmd{Cmd: "stop"})
+			_ = stopAndWait(ctx, deps)
 			return fmt.Errorf("find_marker: center: %w", err)
 		}
 
-		for _, m := range frame.Markers {
-			if m.Id != markerID {
-				continue
+		m, found := findMarkerInFrame(frame, markerID)
+		if !found {
+			continue
+		}
+
+		absDx := math.Abs(m.Dx)
+
+		if absDx < centerThresholdMm {
+			if err := stopAndWait(ctx, deps); err != nil {
+				return err
 			}
-			if math.Abs(m.Dx) < centerThresholdMm {
-				if err := deps.SendRobotCmd(RobotCmd{Cmd: "stop"}); err != nil {
-					return fmt.Errorf("find_marker: send stop: %w", err)
-				}
-				log.Printf("find_marker: marker %d centered (dx=%.0fmm, distance=%.0fmm)",
-					markerID, m.Dx, m.Distance)
-				return nil
+			log.Printf("find_marker: marker %d centered (dx=%.0fmm, distance=%.0fmm)",
+				markerID, m.Dx, m.Distance)
+			return nil
+		}
+
+		if absDx > prevAbsDx+overshootThreshold {
+			dir = opposite(dir)
+			log.Printf("find_marker: overshot (dx=%.0fmm > prev=%.0fmm), reversing to %s",
+				absDx, prevAbsDx, dir)
+			if err := stopAndWait(ctx, deps); err != nil {
+				return err
 			}
+			if err := startTurn(deps, dir); err != nil {
+				return err
+			}
+			prevAbsDx = math.MaxFloat64
+			continue
+		}
+
+		prevAbsDx = absDx
+	}
+}
+
+func findMarkerInFrame(frame vision.Frame, markerID int) (vision.Marker, bool) {
+	for _, m := range frame.Markers {
+		if m.Id == markerID {
+			return m, true
 		}
 	}
+	return vision.Marker{}, false
 }
 
 func isIdle(msg []byte) bool {
