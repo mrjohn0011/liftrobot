@@ -85,9 +85,9 @@ func scanForMarker(ctx context.Context, deps ScriptDeps, markerID int) (dir stri
 func turnDirectionForAngle(angle int, dx float64) string {
 	switch angle {
 	case 0:
-		return "left"
-	case 180:
 		return "right"
+	case 180:
+		return "left"
 	default: // 90°: use dx sign
 		if dx > 0 {
 			return "right"
