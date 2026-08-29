@@ -176,6 +176,13 @@ func pulseTurn(ctx context.Context, deps ScriptDeps, dir string, durationMs int)
 // pulses of acquireBackwardPulseMs. Returns the marker, the direction that
 // found it, and true if acquired.
 func acquireMarker(ctx context.Context, deps ScriptDeps, markerID int, dir string) (vision.Marker, string, bool, error) {
+	if frame, err := deps.WaitFrame(ctx); err != nil {
+		return vision.Marker{}, dir, false, fmt.Errorf("find_marker: waiting for frame: %w", err)
+	} else if m, found := findMarkerInFrame(frame, markerID); found {
+		log.Printf("find_marker: marker %d already in frame at dx=%.0fmm, skipping acquire turn", markerID, m.Dx)
+		return m, dir, true, nil
+	}
+
 	attempts := []struct {
 		pulseMs int
 		count   int
