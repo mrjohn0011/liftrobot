@@ -47,20 +47,40 @@ static SemaphoreHandle_t wsMutex;
 // WiFi
 // ═════════════════════════════════════════════════════════════════════════════
 
+static const char* wifiStatusStr(wl_status_t status) {
+    switch (status) {
+        case WL_IDLE_STATUS: return "IDLE";
+        case WL_NO_SSID_AVAIL: return "NO_SSID_AVAIL";
+        case WL_SCAN_COMPLETED: return "SCAN_COMPLETED";
+        case WL_CONNECTED: return "CONNECTED";
+        case WL_CONNECT_FAILED: return "CONNECT_FAILED";
+        case WL_CONNECTION_LOST: return "CONNECTION_LOST";
+        case WL_DISCONNECTED: return "DISCONNECTED";
+        default: return "UNKNOWN";
+    }
+}
+
 static bool wifiConnect(const String& ssid, const String& pass) {
-    logPrint("[WiFi] Connecting to %s", ssid.c_str());
+    logPrint("[WiFi] Connecting to '%s' (pass len=%d)", ssid.c_str(), pass.length());
     WiFi.mode(WIFI_STA);
     WiFi.begin(ssid.c_str(), pass.c_str());
 
     uint32_t start = millis();
+    wl_status_t lastStatus = WiFi.status();
+    logPrint("[WiFi] Initial status: %s", wifiStatusStr(lastStatus));
     while (WiFi.status() != WL_CONNECTED) {
+        wl_status_t status = WiFi.status();
+        if (status != lastStatus) {
+            logPrint("[WiFi] Status changed: %s (%ums elapsed)", wifiStatusStr(status), millis() - start);
+            lastStatus = status;
+        }
         if (millis() - start > WIFI_TIMEOUT_MS) {
-            logPrint("[WiFi] Timeout");
+            logPrint("[WiFi] Timeout after %ums, last status: %s", millis() - start, wifiStatusStr(status));
             return false;
         }
         delay(250);
     }
-    logPrint("[WiFi] Connected, IP: %s", WiFi.localIP().toString().c_str());
+    logPrint("[WiFi] Connected in %ums, IP: %s, RSSI: %ddBm", millis() - start, WiFi.localIP().toString().c_str(), WiFi.RSSI());
     return true;
 }
 
@@ -248,15 +268,18 @@ static void sendTask(void*) {
 
 void setup() {
     Serial.begin(115200);
-    delay(100);
+    delay(2000);  // give USB-serial time to enumerate before the first log line
+    logPrint("[Main] Boot, millis=%u", millis());
 
     bool hasConfig = configLoad(cfg);
+    logPrint("[Main] Config loaded=%d ssid='%s' srv='%s'", hasConfig, cfg.ssid.c_str(), cfg.srvDomain.c_str());
 
     if (!hasConfig || !wifiConnect(cfg.ssid, cfg.pass)) {
         logPrint("[Main] No config or WiFi failed — starting portal");
         runCamCaptivePortal(cfg);  // blocks until reboot
     }
 
+    logPrint("[Main] Initializing camera...");
     if (!cameraInit()) {
         logPrint("[Main] Camera init failed — halting");
         while (true) delay(1000);
@@ -267,9 +290,17 @@ void setup() {
 
     wsMutex = xSemaphoreCreateMutex();
     xTaskCreatePinnedToCore(sendTask, "sendTask", 4096, nullptr, 1, &sendTaskHandle, 0);
+    logPrint("[Main] Setup complete, entering loop");
 }
 
 void loop() {
+    static uint32_t lastHeartbeatMs = 0;
+    uint32_t nowHb = millis();
+    if (nowHb - lastHeartbeatMs >= 5000) {
+        lastHeartbeatMs = nowHb;
+        logPrint("[Main] Alive, wifi=%s ws=%d heap=%u", wifiStatusStr(WiFi.status()), wsConnected, ESP.getFreeHeap());
+    }
+
     uint32_t t0 = millis();
     xSemaphoreTake(wsMutex, portMAX_DELAY);
     ws.loop();
