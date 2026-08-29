@@ -33,6 +33,7 @@ type Script interface {
 // registry maps script names to their implementations.
 var registry = map[string]Script{
 	"find_marker": &FindMarkerScript{},
+	"grab":        &GrabScript{},
 }
 
 // Runner dispatches script commands and manages their lifecycle.

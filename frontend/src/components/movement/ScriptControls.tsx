@@ -27,7 +27,7 @@ const ScriptControls: React.FC = () => {
                     disabled={busy}
                     size={ButtonSize.Full}
                     isActive={activeScript === 'grab'}
-                    onClick={() => robotApi.findMarker(parseInt(markerId, 10))}
+                    onClick={() => robotApi.grab(parseInt(markerId, 10))}
                 />
                 <ActionButton
                     label="Доставка"
