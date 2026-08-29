@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"time"
 
 	"github.com/mrjohn0011/liftrobot/cmd/server/vision"
 )
@@ -31,6 +32,13 @@ const (
 	pulseStartMs         = 300 // initial turn pulse duration
 	pulseMinMs           = 100 // smallest pulse; success requires this floor
 	maxConsecutiveMisses = 5
+
+	// frameSettleDelay gives the camera pipeline time to capture and publish
+	// a frame reflecting the post-stop scene before we read one. Without it,
+	// the next frame delivered after the robot reports idle can be one that
+	// was already in flight (captured while still turning), causing the scan
+	// to misjudge the marker's position and fly past it.
+	frameSettleDelay = 150 * time.Millisecond
 
 	acquireForwardPulseMs   = 300 // pulse duration while acquiring in the scanned direction
 	acquireForwardAttempts  = 5   // max pulses before reversing
@@ -106,6 +114,7 @@ func lookAtAngle(ctx context.Context, deps ScriptDeps, markerID, angle int) (vis
 	if _, err := deps.WaitRobotStatus(ctx, isIdle); err != nil {
 		return vision.Marker{}, false, fmt.Errorf("find_marker: waiting for idle after servo: %w", err)
 	}
+	time.Sleep(frameSettleDelay)
 
 	for attempt := 0; attempt <= lookRetries; attempt++ {
 		frame, err := deps.WaitFrame(ctx)
@@ -156,6 +165,7 @@ func pulseTurn(ctx context.Context, deps ScriptDeps, dir string, durationMs int)
 	if _, err := deps.WaitRobotStatus(ctx, isIdle); err != nil {
 		return fmt.Errorf("find_marker: waiting for idle after turn: %w", err)
 	}
+	time.Sleep(frameSettleDelay)
 	return nil
 }
 
