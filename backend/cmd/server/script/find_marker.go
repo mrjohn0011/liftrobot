@@ -24,9 +24,9 @@ type findMarkerParams struct {
 }
 
 const (
-	centerThresholdMm = 30 // stop when |dx| drops below this
+	centerThresholdMm = 20 // stop when |dx| drops below this
 	lookRetries       = 2  // extra frames to try if marker not found after servo settles
-	turnSpeed         = 50
+	turnSpeed         = 40
 
 	pulseStartMs         = 300 // initial turn pulse duration
 	pulseMinMs           = 100 // smallest pulse; success requires this floor
