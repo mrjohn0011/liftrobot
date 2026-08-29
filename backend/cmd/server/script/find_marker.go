@@ -223,6 +223,7 @@ func centerByPulses(ctx context.Context, deps ScriptDeps, markerID int, dir stri
 	if _, err := deps.WaitRobotStatus(ctx, isIdle); err != nil {
 		return fmt.Errorf("find_marker: waiting for idle after servo reset: %w", err)
 	}
+	time.Sleep(frameSettleDelay)
 
 	_, dir, found, err := acquireMarker(ctx, deps, markerID, dir)
 	if err != nil {
