@@ -59,7 +59,7 @@ func TestApproachMarker_FarZone_CorrectsThenAdvances(t *testing.T) {
 	d.robotMsgs <- idle()
 	d.frames <- markerFrame(3, 500, 5, 0) // far, centered → forward pulse
 	d.robotMsgs <- idle()
-	d.frames <- markerFrame(3, grabWindowMaxMm, 5, 0) // enters window, aligned → final pulse
+	d.frames <- markerFrame(3, approachWindowMaxMm, 5, 0) // enters window, aligned → final pulse
 	d.robotMsgs <- idle()
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -117,9 +117,9 @@ func TestApproachMarker_Window_NotAligned_BacksOff(t *testing.T) {
 	d := newFakeDeps()
 	d.frames <- markerFrame(3, 260, 50, 0) // inside window, dx too large
 	d.robotMsgs <- idle()                  // backoff idle
-	d.frames <- markerFrame(3, grabWindowMaxMm+10, 5, 0)
+	d.frames <- markerFrame(3, approachWindowMaxMm+10, 5, 0)
 	d.robotMsgs <- idle() // forward idle
-	d.frames <- markerFrame(3, grabWindowMaxMm, 5, 0)
+	d.frames <- markerFrame(3, approachWindowMaxMm, 5, 0)
 	d.robotMsgs <- idle() // final pulse idle
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -136,10 +136,10 @@ func TestApproachMarker_Window_NotAligned_BacksOff(t *testing.T) {
 	if len(cmds) != 3 {
 		t.Fatalf("expected 3 commands (backward, forward, final pulse), got %+v", cmds)
 	}
-	if cmds[0].Cmd != "backward" || cmds[0].Speed != grabBackoffSpeed || cmds[0].Timeout != grabBackoffTimeoutMs {
-		t.Errorf("expected backward/%d/%dms, got %+v", grabBackoffSpeed, grabBackoffTimeoutMs, cmds[0])
+	if cmds[0].Cmd != "backward" || cmds[0].Speed != approachBackoffSpeed || cmds[0].Timeout != approachBackoffTimeoutMs {
+		t.Errorf("expected backward/%d/%dms, got %+v", approachBackoffSpeed, approachBackoffTimeoutMs, cmds[0])
 	}
-	if cmds[1].Cmd != "forward" || cmds[1].Speed != grabForwardSpeed {
+	if cmds[1].Cmd != "forward" || cmds[1].Speed != approachForwardSpeed {
 		t.Errorf("expected forward after backing off, got %+v", cmds[1])
 	}
 	if cmds[2].Cmd != "forward" || cmds[2].Speed != grabFinalPulseSpeed {
@@ -154,7 +154,7 @@ func TestApproachMarker_Window_NotAligned_BacksOff(t *testing.T) {
 func TestApproachMarker_SingleMiss_DoesNotFail(t *testing.T) {
 	d := newFakeDeps()
 	d.frames <- emptyFrame() // one miss, treated as noise
-	d.frames <- markerFrame(3, grabWindowMaxMm, 5, 0)
+	d.frames <- markerFrame(3, approachWindowMaxMm, 5, 0)
 	d.robotMsgs <- idle()
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -190,7 +190,7 @@ func TestApproachMarker_MissesResetOnSighting(t *testing.T) {
 	for i := 0; i < maxConsecutiveMisses-1; i++ {
 		d.frames <- emptyFrame()
 	}
-	d.frames <- markerFrame(3, grabWindowMaxMm, 5, 0) // sighting resets counter
+	d.frames <- markerFrame(3, approachWindowMaxMm, 5, 0) // sighting resets counter
 	d.robotMsgs <- idle()
 
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)

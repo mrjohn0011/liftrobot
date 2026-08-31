@@ -46,18 +46,26 @@ func (s *FindMarkerScript) Run(ctx context.Context, raw json.RawMessage, deps Sc
 		return fmt.Errorf("find_marker: marker_id is required")
 	}
 
-	log.Printf("find_marker: searching for marker %d", params.MarkerID)
+	return findMarker(ctx, deps, params.MarkerID)
+}
 
-	dir, found, err := scanForMarker(ctx, deps, params.MarkerID)
+// findMarker scans for markerID (see scanForMarker) and, once spotted,
+// centers it in frame (see centerByPulses). Shared by find_marker and any
+// other script that needs the robot body turned to face a marker before
+// proceeding (e.g. deliver, before approaching a shelf marker).
+func findMarker(ctx context.Context, deps ScriptDeps, markerID int) error {
+	log.Printf("find_marker: searching for marker %d", markerID)
+
+	dir, found, err := scanForMarker(ctx, deps, markerID)
 	if err != nil {
 		return err
 	}
 	if !found {
 		_ = deps.SendRobotCmd(RobotCmd{Cmd: "servo", Angle: 90})
-		return fmt.Errorf("find_marker: marker %d not found in field of view", params.MarkerID)
+		return fmt.Errorf("find_marker: marker %d not found in field of view", markerID)
 	}
 
-	return centerByPulses(ctx, deps, params.MarkerID, dir)
+	return centerByPulses(ctx, deps, markerID, dir)
 }
 
 // scanForMarker sweeps the servo across 0°, 90°, 180° looking for the marker.
