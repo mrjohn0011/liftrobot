@@ -6,11 +6,16 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"time"
+
+	"github.com/mrjohn0011/liftrobot/cmd/server/vision"
 )
 
 // GrabScript drives the robot straight towards an already-visible marker,
-// correcting heading with short left/right pulses, until the marker is as
-// close as possible. It then stops and lifts the carriage to grab it.
+// correcting heading with short left/right pulses, until it is centered,
+// perpendicular to the marker, and inside the capture window (24-30cm). It
+// then fires a final forward pulse to drive the forks into the marker and
+// lifts the carriage to grab it.
 //
 // Parameters: {"cmd":"script", "name":"grab", "marker_id":3}
 type GrabScript struct{}
@@ -26,10 +31,24 @@ const (
 	grabCorrectTimeoutMaxMs   = 300 // duration cap for large heading errors
 	grabForwardSpeed          = 20  // slow forward speed while approaching the marker
 	grabForwardTimeoutMs      = 400 // duration of a single forward pulse between frame checks
-	grabTargetDistanceMm      = 120 // stop approaching once marker distance drops to this
+
+	// The camera loses the marker below ~24cm, so the final approach is
+	// handled as a distance window rather than a single stop threshold: once
+	// inside it, we either take the final grab pulse (if aligned) or back off
+	// to regain room to correct heading (if not).
+	grabWindowMinMm = 240 // below this the marker is expected to leave the frame
+	grabWindowMaxMm = 300 // above this, use the regular far-approach loop
+
+	grabAngleAlignThresholdDeg = 5 // marker yaw below this is considered perpendicular; tune experimentally
+
+	grabFinalPulseSpeed = 40  // speed of the final grab pulse
+	grabFinalPulseMs    = 400 // duration of the final grab pulse; tune experimentally so the forks catch the marker
+
+	grabBackoffSpeed     = 20  // speed while backing off to regain heading-correction room
+	grabBackoffTimeoutMs = 300 // duration of a single backoff pulse
 
 	grabCarriageDownMm = 200 // fully lower the carriage before approaching (rides down to the endstop)
-	grabCarriageUpMm   = 30  // lift the carriage 3cm to grab the marker
+	grabCarriageUpMm   = 40  // lift the carriage 4cm to grab the marker
 
 	// headingAngleWeightMm converts marker yaw (degrees) into the same "mm of
 	// error" units as dx, so both can be combined into one heading-error value.
@@ -63,9 +82,17 @@ func (s *GrabScript) Run(ctx context.Context, raw json.RawMessage, deps ScriptDe
 }
 
 // approachMarker repeatedly nudges the robot forward, correcting heading from
-// the latest camera frame, until the marker distance reaches the target or
-// the marker is lost from view.
+// the latest camera frame. Below grabWindowMaxMm it switches to the capture
+// window: if aligned (centered and perpendicular), it fires the final grab
+// pulse; otherwise it backs off to regain room for heading correction, since
+// the camera loses the marker entirely below grabWindowMinMm.
+//
+// A single frame without the marker is treated as detector noise, not a
+// failure — the field environment is unreliable (glare, motion blur), so we
+// only give up after maxConsecutiveMisses in a row.
 func approachMarker(ctx context.Context, deps ScriptDeps, markerID int) error {
+	consecutiveMisses := 0
+
 	for {
 		frame, err := deps.WaitFrame(ctx)
 		if err != nil {
@@ -75,14 +102,30 @@ func approachMarker(ctx context.Context, deps ScriptDeps, markerID int) error {
 
 		m, found := findMarkerInFrame(frame, markerID)
 		if !found {
-			_ = stopAndWait(ctx, deps)
-			return fmt.Errorf("grab: marker %d lost from view", markerID)
+			consecutiveMisses++
+			log.Printf("grab: marker %d not seen (%d/%d misses)", markerID, consecutiveMisses, maxConsecutiveMisses)
+			if consecutiveMisses >= maxConsecutiveMisses {
+				_ = stopAndWait(ctx, deps)
+				return fmt.Errorf("grab: lost marker %d after %d consecutive misses", markerID, consecutiveMisses)
+			}
+			time.Sleep(frameSettleDelay)
+			continue
 		}
+		consecutiveMisses = 0
 
-		if m.Distance <= grabTargetDistanceMm {
-			log.Printf("grab: marker %d close enough (distance=%.0fmm, dx=%.0fmm)",
-				markerID, m.Distance, m.Dx)
-			return stopAndWait(ctx, deps)
+		if m.Distance <= grabWindowMaxMm {
+			if isAligned(m) {
+				log.Printf("grab: marker %d aligned in capture window (distance=%.0fmm, dx=%.0fmm, angle=%.1f°), firing final pulse",
+					markerID, m.Distance, m.Dx, m.Angle)
+				return finalGrabPulse(ctx, deps)
+			}
+
+			log.Printf("grab: marker %d in capture window but not aligned (dx=%.0fmm, angle=%.1f°), backing off",
+				markerID, m.Dx, m.Angle)
+			if err := backoffFromWindow(ctx, deps); err != nil {
+				return err
+			}
+			continue
 		}
 
 		headingError := m.Dx + m.Angle*headingAngleWeightMm
@@ -100,6 +143,39 @@ func approachMarker(ctx context.Context, deps ScriptDeps, markerID int) error {
 			return fmt.Errorf("grab: waiting for idle after forward: %w", err)
 		}
 	}
+}
+
+// isAligned reports whether the marker is centered and the robot is
+// approaching close enough to perpendicular to take the final grab pulse.
+func isAligned(m vision.Marker) bool {
+	return math.Abs(m.Dx) <= centerThresholdMm && math.Abs(m.Angle) <= grabAngleAlignThresholdDeg
+}
+
+// finalGrabPulse fires the single forward pulse meant to drive the forks into
+// the marker once the robot is centered, perpendicular, and inside the
+// capture window. The marker is expected to leave the frame during this
+// pulse, so no frame check follows it.
+func finalGrabPulse(ctx context.Context, deps ScriptDeps) error {
+	if err := deps.SendRobotCmd(RobotCmd{Cmd: "forward", Speed: grabFinalPulseSpeed, Timeout: grabFinalPulseMs}); err != nil {
+		return fmt.Errorf("grab: send final pulse: %w", err)
+	}
+	if _, err := deps.WaitRobotStatus(ctx, isIdle); err != nil {
+		return fmt.Errorf("grab: waiting for idle after final pulse: %w", err)
+	}
+	return nil
+}
+
+// backoffFromWindow backs the robot up a short pulse to regain room for
+// heading correction without losing the marker below grabWindowMinMm.
+func backoffFromWindow(ctx context.Context, deps ScriptDeps) error {
+	if err := deps.SendRobotCmd(RobotCmd{Cmd: "backward", Speed: grabBackoffSpeed, Timeout: grabBackoffTimeoutMs}); err != nil {
+		return fmt.Errorf("grab: send backoff: %w", err)
+	}
+	if _, err := deps.WaitRobotStatus(ctx, isIdle); err != nil {
+		return fmt.Errorf("grab: waiting for idle after backoff: %w", err)
+	}
+	time.Sleep(frameSettleDelay)
+	return nil
 }
 
 // correctHeading turns briefly towards the marker to recenter it, then waits
@@ -135,7 +211,7 @@ func lowerCarriage(ctx context.Context, deps ScriptDeps) error {
 	return nil
 }
 
-// liftCarriage raises the carriage 3cm to grab the marker and waits for it to finish.
+// liftCarriage raises the carriage 4cm to grab the marker and waits for it to finish.
 func liftCarriage(ctx context.Context, deps ScriptDeps) error {
 	if err := deps.SendRobotCmd(RobotCmd{Cmd: "carriage_up", Mm: grabCarriageUpMm}); err != nil {
 		return fmt.Errorf("grab: send carriage_up: %w", err)

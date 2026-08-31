@@ -25,20 +25,11 @@ type findMarkerParams struct {
 }
 
 const (
-	centerThresholdMm = 20 // stop when |dx| drops below this
-	lookRetries       = 2  // extra frames to try if marker not found after servo settles
-	turnSpeed         = 40
+	lookRetries = 2 // extra frames to try if marker not found after servo settles
+	turnSpeed   = 40
 
-	pulseStartMs         = 300 // initial turn pulse duration
-	pulseMinMs           = 100 // smallest pulse; success requires this floor
-	maxConsecutiveMisses = 5
-
-	// frameSettleDelay gives the camera pipeline time to capture and publish
-	// a frame reflecting the post-stop scene before we read one. Without it,
-	// the next frame delivered after the robot reports idle can be one that
-	// was already in flight (captured while still turning), causing the scan
-	// to misjudge the marker's position and fly past it.
-	frameSettleDelay = 150 * time.Millisecond
+	pulseStartMs = 300 // initial turn pulse duration
+	pulseMinMs   = 100 // smallest pulse; success requires this floor
 
 	acquireForwardPulseMs   = 300 // pulse duration while acquiring in the scanned direction
 	acquireForwardAttempts  = 5   // max pulses before reversing
