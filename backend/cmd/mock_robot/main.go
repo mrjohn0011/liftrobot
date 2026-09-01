@@ -94,16 +94,25 @@ func (s *state) scheduleTimeout(ms int, send func()) {
 // background goroutine until Enter is pressed on stdin, then resets to idle
 // and pushes state. A stop command (via cancelTimer) bumps s.gen so the
 // eventual Scan() result is discarded rather than acted on.
+//
+// Callers must already hold s.mu (this runs from applyCommand's startAction
+// callback, invoked under the caller's lock) — it only touches state fields
+// here synchronously, then unlocks before printing/blocking so the socket
+// read loop isn't held up waiting on stdin.
 func awaitConfirm(s *state, scanner *bufio.Scanner, prompt string, send func()) {
-	s.mu.Lock()
 	myGen := s.gen
 	s.cancel = func() { /* nothing to actively interrupt Scan(); gen bump on cancelTimer() handles it */ }
-	s.mu.Unlock()
 
 	fmt.Printf(">>> %s — press Enter when done...\n", prompt)
 
 	go func() {
-		scanner.Scan()
+		ok := scanner.Scan()
+		if !ok {
+			// stdin closed/errored (e.g. not a real interactive terminal) —
+			// this is not an operator confirmation, so don't resolve.
+			log.Printf("[confirm] stdin closed while awaiting confirmation (err=%v); ignoring", scanner.Err())
+			return
+		}
 
 		s.mu.Lock()
 		if s.gen != myGen {

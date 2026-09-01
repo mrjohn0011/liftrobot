@@ -11,7 +11,7 @@
 
 ## Режим разработки
 
-Dev-окружение поднимает сервер, go2rtc и мок-робот (эмулирует ESP32). Tailscale не нужен.
+Dev-окружение поднимает сервер и мок-робот (эмулирует ESP32). Tailscale не нужен.
 
 ### Через VS Code Tasks
 
@@ -40,8 +40,40 @@ docker compose -f docker-compose.dev.yml down
 После запуска:
 
 - Фронтенд: [http://localhost:8000](http://localhost:8000)
-- go2rtc: [http://localhost:1984](http://localhost:1984)
 - Мок-робот подключается автоматически и отвечает на все команды управления
+
+**Кнопки скриптов (`find_marker`/`grab`/`deliver`) не работают в этом окружении** — они требуют подключённую камеру (`script: camera is offline` в логах сервера), а мок-робот камеру не эмулирует. Для реальной камеры нужна физическая ESP32-CAM (env `esp32cam`), подключающаяся к серверу по `/cam/ws`.
+
+### Мок-робот: интерактивное подтверждение движения
+
+По умолчанию мок-робот завершает команды движения/каретки автоматически, по таймауту. Флаг `-interactive` меняет это: команды `forward`/`backward`/`left`/`right`/`carriage_up`/`carriage_down` не завершаются сами — мок-робот печатает команду в консоль и ждёт нажатия **Enter**, прежде чем отправить `idle`. Это полезно для отладки скриптов на реальном стенде: пока робот "занят", можно руками привести систему в нужное состояние, а потом подтвердить.
+
+Флаг требует настоящего интерактивного терминала (stdin с tty) — поэтому запускай mock_robot **локально**, а не как сервис в `docker-compose.dev.yml` (там нет удобного доступа к stdin в foreground-режиме `up`):
+
+```bash
+# Терминал 1 — server (и, при необходимости, mock-robot) в Docker;
+# если тестируешь интерактивный мок-робот, не поднимай сервис mock-robot из compose
+docker compose -f docker-compose.dev.yml up -d --build server
+
+# Терминал 2 — мок-робот локально, в foreground
+cd backend
+go run ./cmd/mock_robot -interactive
+
+# Терминал 3 — фронтенд
+cd frontend && npm run dev
+```
+
+Открой [http://localhost:5173](http://localhost:5173), нажми, например, "вперёд" — в терминале 2 появится `>>> ROBOT: forward ... — press Enter when done...`, а UI будет показывать не-idle статус. Нажми Enter в терминале 2, чтобы подтвердить и вернуть robot в `idle`.
+
+Команда `servo` подтверждения не требует и обрабатывается сразу.
+
+#### Реальный серво через Arduino Uno
+
+Мок-робот умеет пробрасывать команды `servo` на настоящий сервопривод камеры, подключённый к Arduino Uno по USB (скетч [src/servo_uno.cpp](src/servo_uno.cpp), env `[env:uno]` в [platformio.ini](platformio.ini)). Прошей Uno один раз: `pio run -e uno -t upload`. Затем запусти mock_robot с флагом `-servo-port`:
+
+```bash
+go run ./cmd/mock_robot -interactive -servo-port /dev/tty.usbmodemXXXX
+```
 
 ### Локальный dev-сервер фронтенда (hot reload)
 
@@ -123,14 +155,4 @@ docker compose -f docker-compose.dev.yml logs -f server
 
 # Статус Tailscale (prod)
 docker compose exec tailscale tailscale serve status
-```
-
----
-
-## go2rtc
-
-Веб-интерфейс на порту 1984 — видны все потоки, подключённые клиенты и статус камеры: [http://localhost:1984](http://localhost:1984).
-
-```bash
-docker compose -f docker-compose.dev.yml logs -f go2rtc
 ```
