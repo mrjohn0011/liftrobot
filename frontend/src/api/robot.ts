@@ -15,4 +15,5 @@ export const robotApi = {
   saveConfig:   (cfg: RobotConfig)  => wsSend({ cmd: RobotCmd.SaveConfig, ...cfg }),
   findMarker:   (markerId: number)  => wsSend({ cmd: 'script', name: 'find_marker', marker_id: markerId }),
   grab:         (markerId: number)  => wsSend({ cmd: 'script', name: 'grab', marker_id: markerId }),
+  deliver:      (markerId: number)  => wsSend({ cmd: 'script', name: 'deliver', marker_id: markerId }),
 };

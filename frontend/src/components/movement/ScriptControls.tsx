@@ -34,7 +34,7 @@ const ScriptControls: React.FC = () => {
                     disabled={busy}
                     size={ButtonSize.Full}
                     isActive={activeScript === 'deliver'}
-                    onClick={() => robotApi.findMarker(parseInt(markerId, 10))}
+                    onClick={() => robotApi.deliver(parseInt(markerId, 10))}
                 />
             </div>
         </div>
