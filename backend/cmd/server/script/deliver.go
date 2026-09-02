@@ -13,11 +13,12 @@ import (
 // DeliverScript raises the carriage to its upper limit (where the camera
 // geometry below is calibrated), locates the marker identifying a shelf (via
 // the find_marker algorithm), approaches and aligns to it the same way grab
-// does, then places the item already held on the carriage onto the shelf:
-// it fires a final forward pulse to push the item into place, lowers the
-// carriage to the height computed from the shelf marker's pose to release
-// it onto the shelf, backs off the same pulse it drove forward with, and
-// fully lowers the carriage.
+// does, fires the same final forward pulse grab uses to close the remaining
+// gap once the marker is in the blind zone, then places the item already
+// held on the carriage onto the shelf: it fires another forward pulse to
+// push the item into place, lowers the carriage to the height computed from
+// the shelf marker's pose to release it onto the shelf, backs off the same
+// pulse it drove forward with, and fully lowers the carriage.
 //
 // Parameters: {"cmd":"script", "name":"deliver", "marker_id":3}
 type DeliverScript struct{}
@@ -62,6 +63,11 @@ func (s *DeliverScript) Run(ctx context.Context, raw json.RawMessage, deps Scrip
 	log.Printf("deliver: approaching shelf marker %d", params.MarkerID)
 	marker, err := alignToMarker(ctx, deps, params.MarkerID)
 	if err != nil {
+		return err
+	}
+
+	log.Printf("deliver: marker %d aligned, closing remaining gap", params.MarkerID)
+	if err := finalGrabPulse(ctx, deps); err != nil {
 		return err
 	}
 
