@@ -45,20 +45,21 @@ const (
 // alignToMarker repeatedly nudges the robot forward, correcting heading from
 // the latest camera frame, until it is centered, perpendicular to markerID,
 // and inside the capture window (approachWindowMinMm..approachWindowMaxMm).
-// It returns as soon as that alignment is reached; callers are responsible
-// for whatever final maneuver (grab pulse, delivery pulse) follows.
+// It returns the aligning frame's marker as soon as that alignment is
+// reached; callers are responsible for whatever final maneuver (grab pulse,
+// delivery pulse) follows.
 //
 // A single frame without the marker is treated as detector noise, not a
 // failure — the field environment is unreliable (glare, motion blur), so we
 // only give up after maxConsecutiveMisses in a row.
-func alignToMarker(ctx context.Context, deps ScriptDeps, markerID int) error {
+func alignToMarker(ctx context.Context, deps ScriptDeps, markerID int) (vision.Marker, error) {
 	consecutiveMisses := 0
 
 	for {
 		frame, err := deps.WaitFrame(ctx)
 		if err != nil {
 			_ = stopAndWait(ctx, deps)
-			return fmt.Errorf("script: waiting for frame: %w", err)
+			return vision.Marker{}, fmt.Errorf("script: waiting for frame: %w", err)
 		}
 
 		m, found := findMarkerInFrame(frame, markerID)
@@ -67,7 +68,7 @@ func alignToMarker(ctx context.Context, deps ScriptDeps, markerID int) error {
 			log.Printf("script: marker %d not seen (%d/%d misses)", markerID, consecutiveMisses, maxConsecutiveMisses)
 			if consecutiveMisses >= maxConsecutiveMisses {
 				_ = stopAndWait(ctx, deps)
-				return fmt.Errorf("script: lost marker %d after %d consecutive misses", markerID, consecutiveMisses)
+				return vision.Marker{}, fmt.Errorf("script: lost marker %d after %d consecutive misses", markerID, consecutiveMisses)
 			}
 			time.Sleep(frameSettleDelay)
 			continue
@@ -78,13 +79,13 @@ func alignToMarker(ctx context.Context, deps ScriptDeps, markerID int) error {
 			if isAligned(m) {
 				log.Printf("script: marker %d aligned in capture window (distance=%.0fmm, dx=%.0fmm, angle=%.1f°)",
 					markerID, m.Distance, m.Dx, m.Angle)
-				return nil
+				return m, nil
 			}
 
 			log.Printf("script: marker %d in capture window but not aligned (dx=%.0fmm, angle=%.1f°), backing off",
 				markerID, m.Dx, m.Angle)
 			if err := backoffFromWindow(ctx, deps); err != nil {
-				return err
+				return vision.Marker{}, err
 			}
 			continue
 		}
@@ -92,13 +93,13 @@ func alignToMarker(ctx context.Context, deps ScriptDeps, markerID int) error {
 		headingError := m.Dx + m.Angle*headingAngleWeightMm
 		if math.Abs(headingError) > approachHeadingErrorThreshold {
 			if err := correctHeading(ctx, deps, headingError); err != nil {
-				return err
+				return vision.Marker{}, err
 			}
 			continue
 		}
 
 		if err := pulseStraight(ctx, deps, "forward", approachForwardSpeed, approachForwardTimeoutMs); err != nil {
-			return err
+			return vision.Marker{}, err
 		}
 	}
 }

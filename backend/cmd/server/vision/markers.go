@@ -15,6 +15,7 @@ type Marker struct {
 	Id       int          `json:"id"`
 	Distance float64      `json:"distance_mm"`
 	Dx       float64      `json:"offset_x_mm"`
+	Dy       float64      `json:"offset_y_mm"`
 	Angle    float64      `json:"yaw_deg"`
 	Corners  [][2]float64 `json:"corners"`
 }
@@ -111,20 +112,21 @@ func enhanceAndDetect(d *detector, frame []byte) ([][]gocv.Point2f, []int, error
 	return corners, ids, nil
 }
 
-func calculatePose(objPoints gocv.Point3fVector, imgPoints gocv.Point2fVector, mtx, dist gocv.Mat) (dx, distance, yaw float64, ok bool) {
+func calculatePose(objPoints gocv.Point3fVector, imgPoints gocv.Point2fVector, mtx, dist gocv.Mat) (dx, dy, distance, yaw float64, ok bool) {
 	rvec := gocv.NewMat()
 	defer rvec.Close()
 	tvec := gocv.NewMat()
 	defer tvec.Close()
 
 	if !gocv.SolvePnP(objPoints, imgPoints, mtx, dist, &rvec, &tvec, false, 0) {
-		return 0, 0, 0, false
+		return 0, 0, 0, 0, false
 	}
 
 	tx := tvec.GetDoubleAt(0, 0)
 	ty := tvec.GetDoubleAt(1, 0)
 	tz := tvec.GetDoubleAt(2, 0)
 	dx = tx
+	dy = ty
 	distance = math.Sqrt(tx*tx + ty*ty + tz*tz)
 
 	rmat := gocv.NewMat()
@@ -132,14 +134,14 @@ func calculatePose(objPoints gocv.Point3fVector, imgPoints gocv.Point2fVector, m
 	gocv.Rodrigues(rvec, &rmat)
 	yaw = math.Atan2(rmat.GetDoubleAt(2, 0), rmat.GetDoubleAt(0, 0)) * (180 / math.Pi)
 
-	return dx, distance, yaw, true
+	return dx, dy, distance, yaw, true
 }
 
 func markerFromCorners(id int, pts []gocv.Point2f, d *detector) (Marker, bool) {
 	imgPoints := gocv.NewPoint2fVectorFromPoints(pts)
 	defer imgPoints.Close()
 
-	dx, distance, yaw, ok := calculatePose(d.objPts, imgPoints, d.camMtx, d.distCoeff)
+	dx, dy, distance, yaw, ok := calculatePose(d.objPts, imgPoints, d.camMtx, d.distCoeff)
 	if !ok {
 		return Marker{}, false
 	}
@@ -151,6 +153,7 @@ func markerFromCorners(id int, pts []gocv.Point2f, d *detector) (Marker, bool) {
 		Id:       id,
 		Distance: math.Round(distance),
 		Dx:       math.Round(dx),
+		Dy:       math.Round(dy),
 		Angle:    math.Round(yaw),
 		Corners:  result,
 	}, true

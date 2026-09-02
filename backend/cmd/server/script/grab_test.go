@@ -16,6 +16,12 @@ func markerFrame(markerID int, distance, dx, angle float64) vision.Frame {
 	return vision.Frame{Markers: []vision.Marker{{Id: markerID, Distance: distance, Dx: dx, Angle: angle}}}
 }
 
+// markerFrameWithDy builds a frame like markerFrame but with an explicit
+// vertical offset (dy, mm), for tests exercising deliver's height math.
+func markerFrameWithDy(markerID int, distance, dx, angle, dy float64) vision.Frame {
+	return vision.Frame{Markers: []vision.Marker{{Id: markerID, Distance: distance, Dx: dx, Angle: angle, Dy: dy}}}
+}
+
 func turnCmds(cmds []RobotCmd) []RobotCmd {
 	var turns []RobotCmd
 	for _, c := range cmds {

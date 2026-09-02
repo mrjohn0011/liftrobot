@@ -54,7 +54,7 @@ func (s *GrabScript) Run(ctx context.Context, raw json.RawMessage, deps ScriptDe
 // approachMarker aligns to markerID (see alignToMarker) and then fires the
 // final grab pulse to drive the forks into it.
 func approachMarker(ctx context.Context, deps ScriptDeps, markerID int) error {
-	if err := alignToMarker(ctx, deps, markerID); err != nil {
+	if _, err := alignToMarker(ctx, deps, markerID); err != nil {
 		return err
 	}
 	log.Printf("grab: marker %d aligned, firing final pulse", markerID)
