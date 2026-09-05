@@ -33,8 +33,7 @@ static void pushState() {
     doc["action"] = actionToString(currentAction);
     doc["speed"] = currentSpeed;
     doc["servo_angle"] = currentServoAngle;
-    doc["distance_right_mm"] = distanceRight;
-    doc["distance_left_mm"] = distanceLeft;
+    doc["distance_mm"] = distanceMm;
     String s;
     serializeJson(doc, s);
     wsSend(s);
@@ -56,13 +55,11 @@ static std::function<bool()> makeStopCondition(bool forward, int timeoutMs, int 
             return true;
         }
         if (hasDist) {
-            int dR = distanceRight, dL = distanceLeft;
-            if (dR == 0 && dL == 0) return false;
+            int d = distanceMm;
+            if (d == 0) return false;
             if (forward) {
-                int d = min(dR, dL);
                 if (d < minDist) return true;
             } else {
-                int d = max(dR, dL);
                 if (d > minDist) return true;
             }
         }

@@ -37,8 +37,7 @@ export interface RobotState {
   action: RobotAction;
   speed: number;
   servo_angle: number;
-  distance_right_mm: number;
-  distance_left_mm: number;
+  distance_mm: number;
 }
 
 export interface ScriptState {

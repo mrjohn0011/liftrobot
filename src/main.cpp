@@ -2,7 +2,6 @@
 #include <TimerMs.h>
 #include <WiFi.h>
 
-#include "Wire.h"
 #include "captive_portal.h"
 #include "carriage.h"
 #include "config_store.h"
@@ -71,8 +70,6 @@ void setup() {
     delay(500);
     logPrint("\nBooting...");
 
-    Wire.begin(SDA_PIN, SCL_PIN);
-    Wire1.begin(SDA1_PIN, SCL1_PIN);
     pwm.begin();
     pwm.setPWMFreq(PWM_FREQ_MOTORS);
     ledInit();

@@ -21,21 +21,20 @@ import (
 // confirmable commands wait for a manual Enter keypress in -interactive mode
 // instead of auto-returning to idle on a timer.
 var confirmableCmds = map[string]bool{
-	"forward":      true,
-	"backward":     true,
-	"left":         true,
-	"right":        true,
-	"carriage_up":  true,
+	"forward":       true,
+	"backward":      true,
+	"left":          true,
+	"right":         true,
+	"carriage_up":   true,
 	"carriage_down": true,
 }
 
 type state struct {
-	mu              sync.Mutex
-	Action          string `json:"action"`
-	Speed           int    `json:"speed"`
-	ServoAngle      int    `json:"servo_angle"`
-	DistanceRightMM int    `json:"distance_right_mm"`
-	DistanceLeftMM  int    `json:"distance_left_mm"`
+	mu         sync.Mutex
+	Action     string `json:"action"`
+	Speed      int    `json:"speed"`
+	ServoAngle int    `json:"servo_angle"`
+	DistanceMM int    `json:"distance_mm"`
 
 	timer *time.Timer
 
@@ -50,11 +49,10 @@ type state struct {
 
 func newState() *state {
 	return &state{
-		Action:          "idle",
-		Speed:           0,
-		ServoAngle:      90,
-		DistanceRightMM: 500,
-		DistanceLeftMM:  500,
+		Action:     "idle",
+		Speed:      0,
+		ServoAngle: 90,
+		DistanceMM: 500,
 	}
 }
 
@@ -132,12 +130,11 @@ func awaitConfirm(s *state, scanner *bufio.Scanner, prompt string, send func()) 
 
 func (s *state) snapshot() map[string]interface{} {
 	return map[string]interface{}{
-		"type":              "state",
-		"action":            s.Action,
-		"speed":             s.Speed,
-		"servo_angle":       s.ServoAngle,
-		"distance_right_mm": s.DistanceRightMM,
-		"distance_left_mm":  s.DistanceLeftMM,
+		"type":        "state",
+		"action":      s.Action,
+		"speed":       s.Speed,
+		"servo_angle": s.ServoAngle,
+		"distance_mm": s.DistanceMM,
 	}
 }
 

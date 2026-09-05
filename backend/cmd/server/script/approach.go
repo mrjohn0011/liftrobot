@@ -122,6 +122,23 @@ func pulseStraight(ctx context.Context, deps ScriptDeps, cmd string, speed, time
 	return nil
 }
 
+// approachUntilClose drives forward gated by the onboard ultrasonic sensor:
+// the firmware stops the move as soon as its distance reading drops below
+// minDistanceMm. timeoutMs is a mandatory fallback bound — the sensor reads 0
+// (no valid echo) once the robot gets close enough that the ping and its echo
+// overlap, and the firmware treats 0 as "no reading" rather than "very close",
+// so the distance gate alone cannot be trusted to ever fire.
+func approachUntilClose(ctx context.Context, deps ScriptDeps, speed, minDistanceMm, timeoutMs int) error {
+	cmd := RobotCmd{Cmd: "forward", Speed: speed, Timeout: timeoutMs, MinDistance: minDistanceMm}
+	if err := deps.SendRobotCmd(cmd); err != nil {
+		return fmt.Errorf("script: send forward (minDistance=%d): %w", minDistanceMm, err)
+	}
+	if _, err := deps.WaitRobotStatus(ctx, isIdle); err != nil {
+		return fmt.Errorf("script: waiting for idle after forward (minDistance=%d): %w", minDistanceMm, err)
+	}
+	return nil
+}
+
 // backoffFromWindow backs the robot up a short pulse to regain room for
 // heading correction without losing the marker below approachWindowMinMm.
 func backoffFromWindow(ctx context.Context, deps ScriptDeps) error {

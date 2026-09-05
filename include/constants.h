@@ -8,13 +8,11 @@ inline const char *defaultVersion = "1.0.0";
 // Endstop switch pin
 #define ENDSTOP_PIN 34
 
-// I2C bus 0 - right VL53L0X sensor
-#define SDA_PIN 21
-#define SCL_PIN 22
-
-// I2C bus 1 - left VL53L0X sensor
-#define SDA1_PIN 18
-#define SCL1_PIN 19
+// HC-SR04 ultrasonic distance sensor
+#define HCSR04_TRIG_PIN 32
+#define HCSR04_ECHO_PIN 35
+#define HCSR04_MAX_DISTANCE_MM 4000  // ~4m max reliable range for HC-SR04
+#define HCSR04_TIMEOUT_US 25000      // echo timeout (~4.3m round trip), out-of-range guard
 
 // PCA9685 channels for TB6612FNG (track motors)
 // A = Left track, B = Right track (physical wiring)
@@ -66,11 +64,6 @@ inline const char *defaultVersion = "1.0.0";
 // RGB LED PWM brightness values (common cathode: inverted logic)
 #define LED_PWM_OFF 4096
 #define LED_PWM_FULL 0
-
-// VL53L0X distance sensors
-#define VL53L0X_BASELINE_MM 40        // Physical distance between sensors in mm
-#define VL53L0X_I2C_ADDR 0x29         // Default VL53L0X address
-#define VL53L0X_MAX_DISTANCE_MM 8190  // Out of range value from VL53L0X
 
 // Speed constants
 #define DEFAULT_SPEED 40
