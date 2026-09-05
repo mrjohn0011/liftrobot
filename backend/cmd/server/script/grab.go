@@ -21,10 +21,12 @@ type grabParams struct {
 }
 
 const (
-	grabFinalPulseSpeed = 40  // speed of the final grab approach
-	grabFinalPulseMs    = 400 // timeout fallback if the distance gate never fires (sensor loses the echo, or overshoots)
+	grabFinalPulseSpeed = 40   // speed of the final grab approach
+	grabFinalPulseMs    = 1000 // timeout fallback if the distance gate never fires (sensor loses the echo, or overshoots)
 
-	grabFinalDistanceMm = 50 // stop the final approach once the sensor reads closer than this; tune experimentally
+	grabFinalDistanceMm = 40 // stop the final approach once the sensor reads closer than this; tune experimentally
+
+	grabFinalPulse2Ms = 100 // short closing pulse after the distance gate fires, to drive the forks the rest of the way in
 
 	grabCarriageDownMm = 200 // fully lower the carriage before approaching (rides down to the endstop)
 	grabCarriageUpMm   = 40  // lift the carriage 4cm to grab the marker
@@ -68,9 +70,12 @@ func approachMarker(ctx context.Context, deps ScriptDeps, markerID int) error {
 // once the robot is centered, perpendicular, and inside the capture window.
 // The marker is expected to leave the frame during this move, so no frame
 // check follows it. grabFinalPulseMs bounds it in case the distance gate
-// never fires.
+// never fires. A short closing pulse follows to finish driving the forks in.
 func finalGrabPulse(ctx context.Context, deps ScriptDeps) error {
-	return approachUntilClose(ctx, deps, grabFinalPulseSpeed, grabFinalDistanceMm, grabFinalPulseMs)
+	if err := approachUntilClose(ctx, deps, grabFinalPulseSpeed, grabFinalDistanceMm, grabFinalPulseMs); err != nil {
+		return err
+	}
+	return pulseStraight(ctx, deps, "forward", grabFinalPulseSpeed, grabFinalPulse2Ms)
 }
 
 // lowerCarriage fully lowers the carriage (rides down to the endstop) before
