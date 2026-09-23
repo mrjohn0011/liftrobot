@@ -31,7 +31,7 @@ services:
     tmpfs:
       - /dev/shm:size=32m
     environment:
-      - ROBOT_DEBUG=0
+      - ROBOT_DEBUG=1
 
 volumes:
   tailscale-state:
