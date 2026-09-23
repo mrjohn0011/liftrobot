@@ -8,6 +8,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/mrjohn0011/liftrobot/cmd/server/dlog"
 	"github.com/mrjohn0011/liftrobot/cmd/server/vision"
 )
 
@@ -77,6 +78,7 @@ func scanForMarker(ctx context.Context, deps ScriptDeps, markerID int) (dir stri
 			return "", false, err
 		}
 		if !seen {
+			dlog.Debugf("script.findMarker", "marker %d not seen at servo=%d°", markerID, angle)
 			continue
 		}
 		dir := turnDirectionForAngle(angle, marker.Dx)
@@ -84,6 +86,7 @@ func scanForMarker(ctx context.Context, deps ScriptDeps, markerID int) (dir stri
 			markerID, angle, marker.Dx, dir)
 		return dir, true, nil
 	}
+	dlog.Debugf("script.findMarker", "marker %d not seen at any of servo angles 0°/90°/180°", markerID)
 	return "", false, nil
 }
 
@@ -121,8 +124,11 @@ func lookAtAngle(ctx context.Context, deps ScriptDeps, markerID, angle int) (vis
 			return vision.Marker{}, false, fmt.Errorf("find_marker: waiting for frame: %w", err)
 		}
 		if m, found := findMarkerInFrame(frame, markerID); found {
+			dlog.Debugf("script.lookAtAngle", "marker %d found at servo=%d° on attempt %d/%d, dx=%.0fmm",
+				markerID, angle, attempt, lookRetries, m.Dx)
 			return m, true, nil
 		}
+		dlog.Debugf("script.lookAtAngle", "marker %d not found at servo=%d° on attempt %d/%d", markerID, angle, attempt, lookRetries)
 	}
 	return vision.Marker{}, false, nil
 }
@@ -211,6 +217,8 @@ func acquireMarker(ctx context.Context, deps ScriptDeps, markerID int, dir strin
 				log.Printf("find_marker: marker %d acquired at dx=%.0fmm turning %s", markerID, m.Dx, dir)
 				return m, dir, true, nil
 			}
+			dlog.Debugf("script.acquireMarker", "marker %d not acquired turning %s, attempt %d/%d at %dms pulse",
+				markerID, dir, attempt+1, stage.count, stage.pulseMs)
 		}
 	}
 

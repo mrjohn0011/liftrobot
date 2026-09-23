@@ -25,6 +25,13 @@ services:
       - tailscale
     network_mode: service:tailscale
     restart: unless-stopped
+    # /dev/shm is tmpfs (RAM-backed) by default in Docker; sizing it
+    # explicitly documents that debug logs (dlog, ROBOT_DEBUG) live in RAM
+    # and never touch the microSD card.
+    tmpfs:
+      - /dev/shm:size=32m
+    environment:
+      - ROBOT_DEBUG=0
 
 volumes:
   tailscale-state:

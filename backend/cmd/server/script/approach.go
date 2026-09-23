@@ -7,6 +7,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/mrjohn0011/liftrobot/cmd/server/dlog"
 	"github.com/mrjohn0011/liftrobot/cmd/server/vision"
 )
 
@@ -75,6 +76,9 @@ func alignToMarker(ctx context.Context, deps ScriptDeps, markerID int) (vision.M
 		}
 		consecutiveMisses = 0
 
+		dlog.Debugf("script.alignToMarker", "marker %d frame: dx=%.0fmm dy=%.0fmm distance=%.0fmm angle=%.1f°",
+			markerID, m.Dx, m.Dy, m.Distance, m.Angle)
+
 		if m.Distance <= approachWindowMaxMm {
 			if isAligned(m) {
 				log.Printf("script: marker %d aligned in capture window (distance=%.0fmm, dx=%.0fmm, angle=%.1f°)",
@@ -92,12 +96,15 @@ func alignToMarker(ctx context.Context, deps ScriptDeps, markerID int) (vision.M
 
 		headingError := m.Dx + m.Angle*headingAngleWeightMm
 		if math.Abs(headingError) > approachHeadingErrorThreshold {
+			dlog.Debugf("script.alignToMarker", "marker %d headingError=%.1f exceeds threshold %.0f, correcting heading",
+				markerID, headingError, float64(approachHeadingErrorThreshold))
 			if err := correctHeading(ctx, deps, headingError); err != nil {
 				return vision.Marker{}, err
 			}
 			continue
 		}
 
+		dlog.Debugf("script.alignToMarker", "marker %d headingError=%.1f within threshold, pulsing forward", markerID, headingError)
 		if err := pulseStraight(ctx, deps, "forward", approachForwardSpeed, approachForwardTimeoutMs); err != nil {
 			return vision.Marker{}, err
 		}
@@ -113,12 +120,14 @@ func isAligned(m vision.Marker) bool {
 // pulseStraight sends a single forward/backward pulse of durationMs at speed
 // and waits for the robot to report idle.
 func pulseStraight(ctx context.Context, deps ScriptDeps, cmd string, speed, timeoutMs int) error {
+	dlog.Debugf("script.pulseStraight", "sending cmd=%s speed=%d timeoutMs=%d", cmd, speed, timeoutMs)
 	if err := deps.SendRobotCmd(RobotCmd{Cmd: cmd, Speed: speed, Timeout: timeoutMs}); err != nil {
 		return fmt.Errorf("script: send %s: %w", cmd, err)
 	}
 	if _, err := deps.WaitRobotStatus(ctx, isIdle); err != nil {
 		return fmt.Errorf("script: waiting for idle after %s: %w", cmd, err)
 	}
+	dlog.Debugf("script.pulseStraight", "cmd=%s reported idle", cmd)
 	return nil
 }
 
@@ -130,12 +139,14 @@ func pulseStraight(ctx context.Context, deps ScriptDeps, cmd string, speed, time
 // so the distance gate alone cannot be trusted to ever fire.
 func approachUntilClose(ctx context.Context, deps ScriptDeps, speed, minDistanceMm, timeoutMs int) error {
 	cmd := RobotCmd{Cmd: "forward", Speed: speed, Timeout: timeoutMs, MinDistance: minDistanceMm}
+	dlog.Debugf("script.approachUntilClose", "sending forward speed=%d minDistanceMm=%d timeoutMs=%d", speed, minDistanceMm, timeoutMs)
 	if err := deps.SendRobotCmd(cmd); err != nil {
 		return fmt.Errorf("script: send forward (minDistance=%d): %w", minDistanceMm, err)
 	}
 	if _, err := deps.WaitRobotStatus(ctx, isIdle); err != nil {
 		return fmt.Errorf("script: waiting for idle after forward (minDistance=%d): %w", minDistanceMm, err)
 	}
+	dlog.Debugf("script.approachUntilClose", "forward (minDistanceMm=%d) reported idle", minDistanceMm)
 	return nil
 }
 
@@ -161,6 +172,8 @@ func correctHeading(ctx context.Context, deps ScriptDeps, headingError float64) 
 
 	timeoutMs := min(approachCorrectTimeoutBaseMs+int(math.Abs(headingError)), approachCorrectTimeoutMaxMs)
 
+	dlog.Debugf("script.correctHeading", "headingError=%.1f -> dir=%s speed=%d timeoutMs=%d",
+		headingError, dir, approachCorrectSpeed, timeoutMs)
 	if err := deps.SendRobotCmd(RobotCmd{Cmd: dir, Speed: approachCorrectSpeed, Timeout: timeoutMs}); err != nil {
 		return fmt.Errorf("script: send correction turn %s: %w", dir, err)
 	}

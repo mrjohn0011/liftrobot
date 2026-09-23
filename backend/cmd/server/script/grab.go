@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+
+	"github.com/mrjohn0011/liftrobot/cmd/server/dlog"
 )
 
 // GrabScript drives the robot straight towards an already-visible marker,
@@ -40,6 +42,7 @@ func (s *GrabScript) Run(ctx context.Context, raw json.RawMessage, deps ScriptDe
 	if params.MarkerID == 0 {
 		return fmt.Errorf("grab: marker_id is required")
 	}
+	dlog.Debugf("script.grab", "starting grab for marker_id=%d", params.MarkerID)
 
 	log.Printf("grab: lowering carriage before approach")
 	if err := lowerCarriage(ctx, deps); err != nil {
@@ -72,9 +75,11 @@ func approachMarker(ctx context.Context, deps ScriptDeps, markerID int) error {
 // check follows it. grabFinalPulseMs bounds it in case the distance gate
 // never fires. A short closing pulse follows to finish driving the forks in.
 func finalGrabPulse(ctx context.Context, deps ScriptDeps) error {
+	dlog.Debugf("script.grab", "finalGrabPulse: approaching until close (distance<=%dmm, timeout=%dms)", grabFinalDistanceMm, grabFinalPulseMs)
 	if err := approachUntilClose(ctx, deps, grabFinalPulseSpeed, grabFinalDistanceMm, grabFinalPulseMs); err != nil {
 		return err
 	}
+	dlog.Debugf("script.grab", "finalGrabPulse: closing pulse (timeout=%dms)", grabFinalPulse2Ms)
 	return pulseStraight(ctx, deps, "forward", grabFinalPulseSpeed, grabFinalPulse2Ms)
 }
 

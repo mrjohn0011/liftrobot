@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/mrjohn0011/liftrobot/cmd/server/broker"
+	"github.com/mrjohn0011/liftrobot/cmd/server/dlog"
 	"github.com/mrjohn0011/liftrobot/cmd/server/script"
 	"github.com/mrjohn0011/liftrobot/cmd/server/video"
 )
@@ -17,6 +18,10 @@ func main() {
 	addr := flag.String("addr", ":8000", "listen address")
 	frontendDir := flag.String("frontend", envOr("FRONTEND_DIR", "../frontend"), "path to frontend dir")
 	flag.Parse()
+
+	if err := dlog.Init(); err != nil {
+		log.Fatal(err)
+	}
 
 	distDir := filepath.Join(*frontendDir, "dist")
 	assetsDir := filepath.Join(distDir, "assets")

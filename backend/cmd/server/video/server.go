@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"github.com/mrjohn0011/liftrobot/cmd/server/dlog"
 	"github.com/mrjohn0011/liftrobot/cmd/server/vision"
 )
 
@@ -183,7 +184,9 @@ func (s *Server) CameraHandler(w http.ResponseWriter, r *http.Request) {
 
 	go func() {
 		for frame := range rawFrames {
+			dlog.Debugf("camera-detect", "received frame: %d bytes", len(frame))
 			markers := vision.DetectMarkers(frame)
+			dlog.Debugf("camera-detect", "frame produced %d marker(s)", len(markers))
 			s.Broadcast(vision.Frame{Image: frame, Markers: markers})
 		}
 	}()

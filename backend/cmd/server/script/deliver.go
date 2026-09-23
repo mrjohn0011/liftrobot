@@ -7,6 +7,7 @@ import (
 	"log"
 	"math"
 
+	"github.com/mrjohn0011/liftrobot/cmd/server/dlog"
 	"github.com/mrjohn0011/liftrobot/cmd/server/vision"
 )
 
@@ -50,6 +51,7 @@ func (s *DeliverScript) Run(ctx context.Context, raw json.RawMessage, deps Scrip
 	if params.MarkerID == 0 {
 		return fmt.Errorf("deliver: marker_id is required")
 	}
+	dlog.Debugf("script.deliver", "starting deliver for marker_id=%d", params.MarkerID)
 
 	log.Printf("deliver: raising carriage to upper limit before searching")
 	if err := moveCarriage(ctx, deps, "carriage_up", deliverCarriageToTopMm); err != nil {
@@ -94,6 +96,8 @@ func shelfDescendMm(marker vision.Marker) int {
 			descendMm, shelfSurfaceMm, loadHeightMm)
 		return 0
 	}
+	dlog.Debugf("script.deliver", "shelfDescendMm: shelfSurfaceMm=%.0f targetForkHeightMm=%.0f loadHeightMm=%.0f -> descendMm=%d",
+		shelfSurfaceMm, targetForkHeightMm, loadHeightMm, int(math.Round(descendMm)))
 	return int(math.Round(descendMm))
 }
 
@@ -103,19 +107,23 @@ func shelfDescendMm(marker vision.Marker) int {
 // shelf, back off the same pulse driven forward with, then fully lower the
 // carriage.
 func placeOnShelf(ctx context.Context, deps ScriptDeps, descendMm int) error {
+	dlog.Debugf("script.deliver", "placeOnShelf: pushing item forward")
 	if err := pulseStraight(ctx, deps, "forward", deliverPulseSpeed, deliverPulseMs); err != nil {
 		return err
 	}
 
 	if descendMm > 0 {
+		dlog.Debugf("script.deliver", "placeOnShelf: lowering carriage %dmm to release item", descendMm)
 		if err := moveCarriage(ctx, deps, "carriage_down", descendMm); err != nil {
 			return err
 		}
 	}
 
+	dlog.Debugf("script.deliver", "placeOnShelf: backing off")
 	if err := pulseStraight(ctx, deps, "backward", deliverPulseSpeed, deliverPulseMs); err != nil {
 		return err
 	}
 
+	dlog.Debugf("script.deliver", "placeOnShelf: fully lowering carriage to %dmm", grabCarriageDownMm)
 	return moveCarriage(ctx, deps, "carriage_down", grabCarriageDownMm)
 }

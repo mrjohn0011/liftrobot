@@ -6,6 +6,7 @@ import (
 	"math"
 	"sync"
 
+	"github.com/mrjohn0011/liftrobot/cmd/server/dlog"
 	"gocv.io/x/gocv"
 )
 
@@ -109,6 +110,7 @@ func enhanceAndDetect(d *detector, frame []byte) ([][]gocv.Point2f, []int, error
 	d.clahe.Apply(img, &enhanced)
 
 	corners, ids, _ := d.aruco.DetectMarkers(enhanced)
+	dlog.Debugf("vision.DetectMarkers", "aruco detector returned %d candidate marker(s): ids=%v", len(ids), ids)
 	return corners, ids, nil
 }
 
@@ -143,6 +145,7 @@ func markerFromCorners(id int, pts []gocv.Point2f, d *detector) (Marker, bool) {
 
 	dx, dy, distance, yaw, ok := calculatePose(d.objPts, imgPoints, d.camMtx, d.distCoeff)
 	if !ok {
+		dlog.Debugf("vision.calculatePose", "marker %d: SolvePnP failed to converge on %d corner points, dropping", id, len(pts))
 		return Marker{}, false
 	}
 	result := make([][2]float64, len(pts))
@@ -165,15 +168,18 @@ func DetectMarkers(frame []byte) []Marker {
 	d := getDetector()
 	corners, ids, err := enhanceAndDetect(d, frame)
 	if err != nil {
+		dlog.Debugf("vision.DetectMarkers", "frame decode/detect error: %v", err)
 		return nil
 	}
 
 	uniqueMarkers := make(map[int]Marker, len(ids))
 	for i, id := range ids {
 		if id < 1 || id > 10 {
+			dlog.Debugf("vision.DetectMarkers", "candidate id=%d out of range [1,10], filtered out", id)
 			continue
 		}
 		if _, exists := uniqueMarkers[id]; exists {
+			dlog.Debugf("vision.DetectMarkers", "candidate id=%d is a duplicate in this frame, keeping first occurrence", id)
 			continue
 		}
 		if m, ok := markerFromCorners(id, corners[i], d); ok {
@@ -184,6 +190,15 @@ func DetectMarkers(frame []byte) []Marker {
 	result := make([]Marker, 0, len(uniqueMarkers))
 	for _, m := range uniqueMarkers {
 		result = append(result, m)
+	}
+
+	if len(result) == 0 {
+		dlog.Debugf("vision.DetectMarkers", "no valid markers in this frame (%d raw candidates)", len(ids))
+	} else {
+		for _, m := range result {
+			dlog.Debugf("vision.DetectMarkers", "marker %d: dx=%.0fmm dy=%.0fmm distance=%.0fmm angle=%.1f°",
+				m.Id, m.Dx, m.Dy, m.Distance, m.Angle)
+		}
 	}
 	return result
 }

@@ -156,3 +156,36 @@ docker compose -f docker-compose.dev.yml logs -f server
 # Статус Tailscale (prod)
 docker compose exec tailscale tailscale serve status
 ```
+
+### Debug-логи (детекция маркера, скрипты grab/deliver/find_marker)
+
+Обычные логи сервера (`docker compose logs`) показывают только старт/остановку скриптов и ошибки. Для диагностики того, почему маркер не определяется или скрипт захвата не попадает в цель, есть отдельный подробный лог, включаемый переменной окружения `ROBOT_DEBUG`. Он показывает каждый этап: результат ArUco-детекции по каждому кадру (сколько candidates нашёл детектор, отфильтрованные/дублирующиеся ID, провалы `SolvePnP`), покадровое решение approach-цикла (dx/dy/distance/angle маркера, какая команда отправлена роботу), и попытки сканирования/акквизиции в `find_marker`.
+
+Включить, добавив переменную окружения сервису `server` в используемый compose-файл (`docker-compose.yml` для prod, `docker-compose.dev.yml`/`docker-compose.local.yml` для dev):
+
+```yaml
+services:
+  server:
+    environment:
+      - ROBOT_DEBUG=1
+```
+
+и пересоздать контейнер (`docker compose up -d --build server`).
+
+Лог пишется в `/dev/shm/robot-debug.log` внутри контейнера — это RAM-диск (tmpfs), не microSD-карта, поэтому подробное логирование не изнашивает флешку на Raspberry Pi. Все compose-файлы уже монтируют `/dev/shm` с лимитом 32MB. Лог не переживает перезапуск контейнера.
+
+Формат строки: `2026-09-23 14:02:11.123 [tag] message`, где `tag` — имя функции/подсистемы (например `vision.DetectMarkers`, `script.alignToMarker`, `camera-detect`).
+
+Забрать лог из контейнера:
+
+```bash
+docker compose exec server cat /dev/shm/robot-debug.log > robot-debug.log
+```
+
+Чтобы писать в постоянный файл вместо tmpfs (например, для сохранения между запусками), переопредели путь через `ROBOT_DEBUG_LOG_FILE` — но учти, что тогда запись пойдёт на карту:
+
+```yaml
+    environment:
+      - ROBOT_DEBUG=1
+      - ROBOT_DEBUG_LOG_FILE=/app/robot-debug.log
+```
