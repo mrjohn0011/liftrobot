@@ -43,7 +43,7 @@ static const char CAM_SETTINGS_HTML[] PROGMEM = R"rawhtml(
     <input name="pass" type="text" value="%PASS%">
 
     <label>Server URL</label>
-    <input name="srv_domain" value="%SRV_DOMAIN%" required placeholder="example.ts.net">
+    <input name="srv_domain" value="%SRV_DOMAIN%" required placeholder="server.ts.net или 192.168.1.5:8000">
 
     <fieldset>
       <legend>Camera</legend>

@@ -1,4 +1,5 @@
 #pragma once
+#include "ws_url.h"
 #include <ArduinoJson.h>
 #include <WebSocketsClient.h>
 
@@ -201,7 +202,12 @@ static void onWsEvent(WStype_t type, uint8_t* payload, size_t length) {
 
 void webServerInit() {
     onStateChanged = []() { pushState(); };
-    wsClient.beginSSL(robotConfig.srvDomain.c_str(), 443, "/robot");
+    ParsedUrl url = parseUrl(robotConfig.srvDomain);
+    if (url.useTls) {
+        wsClient.beginSSL(url.host.c_str(), url.port, "/robot");
+    } else {
+        wsClient.begin(url.host.c_str(), url.port, "/robot");
+    }
     wsClient.onEvent(onWsEvent);
     wsClient.setReconnectInterval(5000);
     logPrint("[WS] Connecting to server...");

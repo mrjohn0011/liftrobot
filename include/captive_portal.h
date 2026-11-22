@@ -46,7 +46,7 @@ static const char PORTAL_HTML[] PROGMEM = R"rawhtml(
     <input name="gh_url" value="%GH_URL%">
 
     <label>Server Domain</label>
-    <input name="srv_domain" value="%SRV_DOMAIN%" required>
+    <input name="srv_domain" value="%SRV_DOMAIN%" required placeholder="server.ts.net или 192.168.1.5:8000">
 
     <button type="submit">Save &amp; Reboot</button>
   </form>

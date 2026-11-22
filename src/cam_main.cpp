@@ -1,3 +1,4 @@
+#include "ws_url.h"
 #include <Arduino.h>
 #include <Preferences.h>
 #include <WebSocketsClient.h>
@@ -145,38 +146,6 @@ static void onWsEvent(WStype_t type, uint8_t* payload, size_t length) {
         default:
             break;
     }
-}
-
-struct ParsedUrl {
-    String host;
-    uint16_t port;
-    bool useTls;
-};
-
-static ParsedUrl parseUrl(const String& domain) {
-    String s = domain;
-    bool forceNoTls = false;
-
-    int schemeEnd = s.indexOf("://");
-    if (schemeEnd >= 0) {
-        forceNoTls = s.startsWith("http://") || s.startsWith("ws://");
-        s = s.substring(schemeEnd + 3);
-    }
-    if (s.endsWith("/")) s = s.substring(0, s.length() - 1);
-
-    String host = s;
-    uint16_t port = 0;
-    int colonIdx = s.indexOf(':');
-    if (colonIdx > 0) {
-        host = s.substring(0, colonIdx);
-        port = (uint16_t)s.substring(colonIdx + 1).toInt();
-    }
-
-    bool isIp = host.charAt(0) >= '0' && host.charAt(0) <= '9';
-    bool useTls = !forceNoTls && !isIp;
-    if (port == 0) port = useTls ? 443 : 80;
-
-    return {host, port, useTls};
 }
 
 static void wsConnect(const String& domain) {
