@@ -74,7 +74,18 @@ static void dispatchCommand(JsonDocument& doc) {
     int dist = doc["minDistance"] | 0;
     logPrint("[WS] cmd=%s speed=%d timeout=%d minDistance=%d (millis=%lu)", cmd, speed, ms, dist, millis());
 
-    if (strcmp(cmd, "get_state") == 0) {
+    if (strcmp(cmd, "get_config") == 0) {
+        JsonDocument out;
+        out["type"] = "config";
+        out["ssid"] = robotConfig.ssid;
+        out["pass"] = robotConfig.pass;
+        out["gh_token"] = robotConfig.ghToken;
+        out["gh_url"] = robotConfig.ghUrl;
+        out["srv_domain"] = robotConfig.srvDomain;
+        String json;
+        serializeJson(out, json);
+        wsSend(json);
+    } else if (strcmp(cmd, "get_state") == 0) {
         pushState();
 
     } else if (strcmp(cmd, "forward") == 0) {
@@ -142,11 +153,16 @@ static void dispatchCommand(JsonDocument& doc) {
         servoMoveTo(angle);
 
     } else if (strcmp(cmd, "save_config") == 0) {
-        robotConfig.ssid      = doc["ssid"]       | robotConfig.ssid;
-        robotConfig.pass      = doc["pass"]       | robotConfig.pass;
-        robotConfig.ghToken   = doc["gh_token"]   | robotConfig.ghToken;
-        robotConfig.ghUrl     = doc["gh_url"]     | robotConfig.ghUrl;
-        robotConfig.srvDomain = doc["srv_domain"] | robotConfig.srvDomain;
+        // Empty/missing fields never overwrite stored values
+        auto keep = [&](const char* k, String& dst) {
+            const char* v = doc[k] | "";
+            if (v[0]) dst = v;
+        };
+        keep("ssid", robotConfig.ssid);
+        keep("pass", robotConfig.pass);
+        keep("gh_token", robotConfig.ghToken);
+        keep("gh_url", robotConfig.ghUrl);
+        keep("srv_domain", robotConfig.srvDomain);
         configSave(robotConfig);
         logPrint("[WS] Config saved. Rebooting...");
         wsSend(String("{\"type\":\"ack\",\"ok\":true}"));

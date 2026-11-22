@@ -257,8 +257,14 @@ void setup() {
     }
 
     if (!cameraInit()) {
-        logPrint("[Main] Camera init failed — halting");
-        while (true) delay(1000);
+        // Keep settings reachable instead of halting
+        logPrint("[Main] Camera init failed — settings page only");
+        camSettingsBegin(cfg);
+        camStartApFallback();
+        while (true) {
+            camSettingsHandle();
+            delay(2);
+        }
     }
 
     wsConnect(cfg.srvDomain);
@@ -277,6 +283,13 @@ void loop() {
     if (wsLoopMs > SLOW_THRESHOLD_MS) logPrint("[WS] loop() took %ums", wsLoopMs);
 
     camSettingsHandle();
+
+    static uint32_t downSince = millis();
+    if (wsConnected) {
+        downSince = millis();
+    } else if (millis() - downSince > 60000) {
+        camStartApFallback();
+    }
 
     if (!wsConnected) return;
 

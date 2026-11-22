@@ -10,6 +10,7 @@ export const RobotCmd = {
   Servo:        'servo',
   GetState:     'get_state',
   SaveConfig:   'save_config',
+  GetConfig:    'get_config',
 } as const;
 export type RobotCmd = typeof RobotCmd[keyof typeof RobotCmd];
 

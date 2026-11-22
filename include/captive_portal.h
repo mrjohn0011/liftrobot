@@ -91,21 +91,28 @@ static String _urlDecode(const String& src) {
     return decoded;
 }
 
-// Start AP and block until config is saved (triggers reboot)
-inline void runCaptivePortal(RobotConfig& cfg) {
-    logPrint("[Portal] Starting AP: %s", PORTAL_AP_SSID);
-    WiFi.softAP(PORTAL_AP_SSID, strlen(PORTAL_AP_PASS) ? PORTAL_AP_PASS : nullptr);
-    logPrint("[Portal] AP IP: %s", WiFi.softAPIP().toString().c_str());
+static bool _portalStarted = false;
+static bool _portalApUp = false;
+
+// Register routes and start the HTTP server (idempotent). Reachable on the
+// STA IP (if WiFi is up) and on the AP IP (if the AP was started).
+inline void portalStart(RobotConfig& cfg) {
+    if (_portalStarted) return;
+    _portalStarted = true;
 
     _portalServer.on("/", HTTP_GET, [&cfg]() { _portalServer.send(200, "text/html", _portalBuildPage(cfg)); });
 
     _portalServer.on("/save", HTTP_POST, [&cfg]() {
-        // WebServer parses application/x-www-form-urlencoded automatically via arg()
-        cfg.ssid = _urlDecode(_portalServer.arg("ssid"));
-        cfg.pass = _urlDecode(_portalServer.arg("pass"));
-        cfg.ghToken = _urlDecode(_portalServer.arg("gh_token"));
-        cfg.ghUrl = _urlDecode(_portalServer.arg("gh_url"));
-        cfg.srvDomain = _urlDecode(_portalServer.arg("srv_domain"));
+        // Empty fields keep the stored value
+        auto keep = [](const char* k, String& dst) {
+            String v = _urlDecode(_portalServer.arg(k));
+            if (v.length() > 0) dst = v;
+        };
+        keep("ssid", cfg.ssid);
+        keep("pass", cfg.pass);
+        keep("gh_token", cfg.ghToken);
+        keep("gh_url", cfg.ghUrl);
+        keep("srv_domain", cfg.srvDomain);
 
         configSave(cfg);
         logPrint("[Portal] Config saved. Rebooting...");
@@ -118,17 +125,34 @@ inline void runCaptivePortal(RobotConfig& cfg) {
     });
 
     _portalServer.onNotFound([]() {
-        // Redirect everything to root so captive portal opens automatically
-        String url = String("http://") + WiFi.softAPIP().toString() + "/";
-        _portalServer.sendHeader("Location", url, true);
+        String ip = _portalApUp ? WiFi.softAPIP().toString() : WiFi.localIP().toString();
+        _portalServer.sendHeader("Location", String("http://") + ip + "/", true);
         _portalServer.send(302, "text/plain", "");
     });
 
     _portalServer.begin();
-    logPrint("[Portal] Waiting for configuration...");
+}
 
+// Bring up the "RobotSetup" AP alongside the existing STA connection (if any).
+inline void portalStartAp() {
+    if (_portalApUp) return;
+    _portalApUp = true;
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.softAP(PORTAL_AP_SSID, strlen(PORTAL_AP_PASS) ? PORTAL_AP_PASS : nullptr);
+    logPrint("[Portal] AP up: %s, IP: %s", PORTAL_AP_SSID, WiFi.softAPIP().toString().c_str());
+}
+
+inline void portalHandle() {
+    if (_portalStarted) _portalServer.handleClient();
+}
+
+// WiFi failed: start AP and block until config is saved (triggers reboot)
+inline void runCaptivePortal(RobotConfig& cfg) {
+    portalStartAp();
+    portalStart(cfg);
+    logPrint("[Portal] Waiting for configuration...");
     while (true) {
-        _portalServer.handleClient();
+        portalHandle();
         delay(2);
     }
 }

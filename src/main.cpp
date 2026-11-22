@@ -93,11 +93,25 @@ void setup() {
     toggleCarriage(false);
 
     webServerInit();
+    portalStart(robotConfig);  // config page also available at http://<robot-ip>/
     ledSetMode(LED_RUNNING);
+}
+
+// If the backend stays unreachable, raise the setup AP (alongside STA) so
+// settings can still be changed.
+static void portalFallbackUpdate() {
+    static uint32_t downSince = millis();
+    if (wsConnected) {
+        downSince = millis();
+    } else if (millis() - downSince > 60000) {
+        portalStartAp();
+    }
+    portalHandle();
 }
 
 void loop() {
     webServerHandle();
+    portalFallbackUpdate();
     sensorsUpdate();
     motorsUpdate();
     carriageUpdate();

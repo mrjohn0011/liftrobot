@@ -126,15 +126,22 @@ static void _camRegisterRoutes(RobotConfig& cfg, bool apMode) {
     });
 
     _camServer.on("/save", HTTP_POST, [&cfg]() {
-        cfg.ssid        = _camUrlDecode(_camServer.arg("ssid"));
-        cfg.pass        = _camUrlDecode(_camServer.arg("pass"));
-        cfg.srvDomain   = _camUrlDecode(_camServer.arg("srv_domain"));
-        cfg.ghToken     = "";
-        cfg.ghUrl       = "";
-        cfg.frameSize   = (uint8_t)_camServer.arg("frame_size").toInt();
-        cfg.fbCount     = (uint8_t)constrain(_camServer.arg("fb_count").toInt(), 1, 2);
-        cfg.jpegQuality   = (uint8_t)constrain(_camServer.arg("jpeg_quality").toInt(), 0, 63);
-        cfg.frameInterval = (uint16_t)constrain(_camServer.arg("frame_interval").toInt(), 40, 2000);
+        // Empty fields keep stored values (never wipe settings, incl. GitHub ones)
+        auto keep = [](const char* k, String& dst) {
+            String v = _camUrlDecode(_camServer.arg(k));
+            if (v.length() > 0) dst = v;
+        };
+        keep("ssid", cfg.ssid);
+        keep("pass", cfg.pass);
+        keep("srv_domain", cfg.srvDomain);
+        if (_camServer.arg("frame_size").length())
+            cfg.frameSize = (uint8_t)constrain(_camServer.arg("frame_size").toInt(), 0, 1);
+        if (_camServer.arg("fb_count").length())
+            cfg.fbCount = (uint8_t)constrain(_camServer.arg("fb_count").toInt(), 1, 2);
+        if (_camServer.arg("jpeg_quality").length())
+            cfg.jpegQuality = (uint8_t)constrain(_camServer.arg("jpeg_quality").toInt(), 0, 63);
+        if (_camServer.arg("frame_interval").length())
+            cfg.frameInterval = (uint16_t)constrain(_camServer.arg("frame_interval").toInt(), 40, 2000);
 
         configSave(cfg);
         logPrint("[CamSettings] Saved. Rebooting...");
@@ -180,6 +187,16 @@ inline void camSettingsBegin(RobotConfig& cfg) {
     _camRegisterRoutes(cfg, false);
     _camServer.begin();
     logPrint("[CamSettings] http://%s", WiFi.localIP().toString().c_str());
+}
+
+// Raise the setup AP alongside STA (used when the server stays unreachable).
+inline void camStartApFallback() {
+    static bool up = false;
+    if (up) return;
+    up = true;
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.softAP(CAM_PORTAL_AP_SSID, strlen(CAM_PORTAL_AP_PASS) ? CAM_PORTAL_AP_PASS : nullptr);
+    logPrint("[CamSettings] Fallback AP %s up, IP: %s", CAM_PORTAL_AP_SSID, WiFi.softAPIP().toString().c_str());
 }
 
 inline void camSettingsHandle() {
