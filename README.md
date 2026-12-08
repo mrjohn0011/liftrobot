@@ -1,4 +1,14 @@
-# ESP32 Robot Server
+# LiftRobot
+
+LiftRobot is a physical loading robot prototype that can pick up an object autonomously. [Watch the autonomous pickup demo](https://drive.google.com/file/d/1CwuvvfPwWTWN0r2HLZNgS1tsvDh78fHb/view?usp=drivesdk).
+
+## What I'm building next
+
+I'm developing an MCP server to connect LiftRobot to Grok. The first experiment is a simple pickup-and-place task: can Grok choose the next high-level action, verify the result, and ask for help if it can't proceed? The robot's controller will handle motion and enforce safety limits.
+
+I plan to record completed cycles, why runs stop, and when human help is needed, then share concrete examples from hardware tests.
+
+## ESP32 Robot Server
 
 Сервер для управления роботом через браузер. Фронтенд проксируется через Tailscale Funnel и доступен по публичному HTTPS-адресу.
 
